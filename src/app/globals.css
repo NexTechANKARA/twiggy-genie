@@ -1,24 +1,40 @@
 @import "tailwindcss";
 
+@theme {
+  --color-leaf: #0f5a3c;
+  --color-leaf-dark: #0a432c;
+  --color-leaf-tint: #e9f3ec;
+  --color-turmeric: #f5b81f;
+  --color-ink: #17281f;
+  --color-muted: #55675d;
+  --color-line: #cbd8cf;
+  --color-chilli: #b3261e;
+  --color-chilli-tint: #fbeceb;
+  --font-sans: "Mukta", system-ui, sans-serif;
+  --font-display: "Baloo 2 Variable", "Mukta", system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: white;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-turmeric);
+  outline-offset: 2px;
+}
+
+/* The torn bottom edge of a kitchen order ticket */
+.ticket {
+  --tooth: 10px;
+  padding-bottom: calc(1.25rem + var(--tooth));
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--tooth)) 51%
+      repeat-x,
+    linear-gradient(#000 0 0) top / 100% 51% no-repeat;
 }

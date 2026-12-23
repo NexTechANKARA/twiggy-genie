@@ -11,9 +11,20 @@ Order food from any AI assistant, over MCP. Built for India AI Open, Round 2 (AI
 | `/mcp` with all 8 tools | Done |
 | Cart, confirmation flow, orders, status simulator | Done |
 | REST API on the same services | Done |
-| Sign up, log in, profile | Next |
+| Sign up, log in, guest, profile | Done |
 | Genie chat | Next |
 | Evals | Next |
+
+## Try it
+
+Open the live link and choose **Continue as guest**, or log in with a test account:
+
+| Email | Password | Profile |
+|---|---|---|
+| `asha@example.com` | `genie-demo-2026` | Veg, peanut allergy, Bengaluru |
+| `rahul@example.com` | `genie-demo-2026` | Non-veg, shellfish allergy, Chennai |
+
+To order from Claude, Cursor or another MCP app, open **Profile** and create a token.
 
 ## Get a test token
 

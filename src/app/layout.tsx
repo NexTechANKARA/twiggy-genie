@@ -1,3 +1,6 @@
+import "@fontsource-variable/baloo-2";
+import "@fontsource/mukta/400.css";
+import "@fontsource/mukta/600.css";
 import type { Metadata } from "next";
 import "./globals.css";
 
