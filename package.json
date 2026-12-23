@@ -10,7 +10,8 @@
     "db:setup": "tsx scripts/setup-db.ts",
     "vercel-build": "npm run db:setup && next build",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "eval": "node evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",
