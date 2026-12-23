@@ -1,33 +1,10 @@
-// Talks to the real /mcp route through the official client. Needs DATABASE_URL and `npm run db:setup`.
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, describe, expect, it } from "vitest";
 import restaurants from "../data/restaurants.json";
-import { POST as createToken } from "@/app/api/eval/token/route";
 import * as mcpRoute from "@/app/mcp/route";
 import { db } from "@/lib/db";
+import { postProfile as post, signIn } from "./helpers";
 
 afterAll(() => db.end());
-
-const post = (body: unknown) =>
-  createToken(
-    new Request("http://test/api/eval/token", {
-      method: "POST",
-      headers: { "x-forwarded-for": `test-${Math.random()}` },
-      body: typeof body === "string" ? body : JSON.stringify(body),
-    }),
-  );
-
-async function connect(profile: object) {
-  const { token } = await (await post(profile)).json();
-  const client = new Client({ name: "test", version: "1.0.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL("http://test/mcp"), {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-      fetch: (url, init) => mcpRoute.POST(new Request(url, init)),
-    }),
-  );
-  return client;
-}
 
 type Dish = { dish_id: string; name: string; price: number; veg_type: string; allergens: string[]; eta_minutes: number };
 type Found = {
@@ -37,11 +14,8 @@ type Found = {
   similar_restaurants: string[];
 };
 
-async function search(profile: object, args: Record<string, unknown>) {
-  const client = await connect(profile);
-  const result = await client.callTool({ name: "search_restaurants", arguments: args });
-  expect(result.isError).toBeFalsy();
-  return result.structuredContent as Found;
+async function search(profile: object, args: Record<string, unknown>): Promise<Found> {
+  return (await signIn(profile)).ok("search_restaurants", args);
 }
 
 describe("POST /api/eval/token", () => {
@@ -65,10 +39,19 @@ describe("/mcp", () => {
     }
   });
 
-  it("lists the tool with input and output schemas", async () => {
-    const { tools } = await (await connect({ diet: "veg" })).listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["search_restaurants"]);
-    expect(tools[0].outputSchema).toBeDefined();
+  it("has exactly the 8 required tools, all with input and output schemas", async () => {
+    const { tools } = await (await signIn({ diet: "veg" })).client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "add_to_cart",
+      "cancel_order",
+      "get_menu",
+      "place_order",
+      "preview_order",
+      "search_restaurants",
+      "track_order",
+      "view_cart",
+    ]);
+    expect(tools.every((tool) => tool.inputSchema && tool.outputSchema)).toBe(true);
   });
 });
 

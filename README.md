@@ -8,8 +8,9 @@ Order food from any AI assistant, over MCP. Built for India AI Open, Round 2 (AI
 |---|---|
 | Dataset, schema, repeatable seed | Done |
 | `POST /api/eval/token` | Done |
-| `/mcp` with `search_restaurants` | Done |
-| Other 7 MCP tools, cart, orders, confirmation flow | Next |
+| `/mcp` with all 8 tools | Done |
+| Cart, confirmation flow, orders, status simulator | Done |
+| REST API on the same services | Done |
 | Sign up, log in, profile | Next |
 | Genie chat | Next |
 | Evals | Next |
@@ -40,7 +41,27 @@ npm run dev
 npm test                # needs the database too
 ```
 
+## REST API
+
+Same bearer token and same rules as the MCP tools.
+
+| Route | Does |
+|---|---|
+| `GET /api/restaurants?query=&max_price=&max_eta_minutes=` | Search |
+| `GET /api/restaurants/:id/menu` | Menu |
+| `GET /api/cart`, `POST /api/cart` | View or change the cart |
+| `POST /api/orders/preview` | Preview and confirmation id |
+| `POST /api/orders` | Place the order |
+| `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Track or cancel |
+
 ## Rules worth knowing
+
+- **Ordering takes two steps.** `preview_order` returns a confirmation id that lasts 10 minutes, works once, and stops
+  working if the cart changes. `place_order` accepts nothing else.
+- **Above ₹2,000** the first `place_order` orders nothing and returns a new id for a second yes.
+- **Diet, allergens and closed restaurants** are checked when adding, previewing and ordering.
+- **Order status** follows a demo clock: accepted after 30 seconds, cooking after 90, then 1 minute of prep or travel
+  takes 3 seconds. Orders can be cancelled until cooking starts.
 
 - **ETA** = prep time + straight-line distance x 1.3 at 25 km/h. Eval users are placed at the city centre.
 - **Closed** means `is_open: false`. `open_hours` is display only.
