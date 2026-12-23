@@ -12,7 +12,9 @@ export type ErrorCode =
   | "CONFIRMATION_EXPIRED"
   | "CONFIRMATION_USED"
   | "HIGH_VALUE_CONFIRMATION_REQUIRED"
-  | "CANCEL_NOT_ALLOWED";
+  | "CANCEL_NOT_ALLOWED"
+  | "EMAIL_TAKEN"
+  | "WRONG_LOGIN";
 
 /** A rule said no. The message and next step are safe to show to users and agents. */
 export class RuleError extends Error {

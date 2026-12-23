@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { underLimit } from "@/lib/rate-limit";
+import { callerIp, underLimit } from "@/lib/rate-limit";
 import { CITIES, DIETS, normalizeAllergens, normalizeCity } from "@/services/rules";
-import { createEvalUser } from "@/services/users";
+import { createTemporaryUser } from "@/services/users";
 
 const Profile = z.object({
   diet: z.enum(DIETS),
@@ -21,8 +21,7 @@ const Profile = z.object({
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-  if (!(await underLimit(`eval-token:${ip}`, 60))) {
+  if (!(await underLimit(`eval-token:${callerIp(request)}`, 60))) {
     return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
   }
 
@@ -31,6 +30,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid profile", details: z.prettifyError(profile.error) }, { status: 400 });
   }
   const { diet, allergens, city, budget } = profile.data;
-  const token = await createEvalUser({ diet, allergens: normalizeAllergens(allergens), city, budget: budget ?? null });
+  const token = await createTemporaryUser(
+    { diet, allergens: normalizeAllergens(allergens), city, budget: budget ?? null },
+    "eval",
+  );
   return Response.json({ token });
 }

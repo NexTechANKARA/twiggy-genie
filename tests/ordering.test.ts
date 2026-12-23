@@ -240,6 +240,6 @@ describe("REST API", () => {
     expect((await send({ dish_id: "D0001", quantity: -1 })).status).toBe(400);
     expect((await send({ dish_id: "D9999" })).status).toBe(404);
     expect((await user.ok("view_cart")).total).toBe(343);
-    expect((await restCart(new Request("http://test/api/cart"))).status).toBe(401);
+    expect((await restCart(new Request("http://test/api/cart", { headers: { Authorization: "Bearer wrong" } }))).status).toBe(401);
   });
 });

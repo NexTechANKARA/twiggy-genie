@@ -2,6 +2,14 @@
 import { readFileSync } from "node:fs";
 import { courseOf } from "../src/lib/course";
 import { db } from "../src/lib/db";
+import { hashPassword } from "../src/lib/password";
+
+// The README lists these, so the password is public on purpose. Each deploy resets their profiles.
+const DEMO_PASSWORD = "genie-demo-2026";
+const DEMO_USERS = [
+  ["Asha", "asha@example.com", "veg", ["peanut"], "Bengaluru", "Indiranagar", 12.9784, 77.6408],
+  ["Rahul", "rahul@example.com", "nonveg", ["shellfish"], "Chennai", "Adyar", 13.0067, 80.257],
+];
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -27,6 +35,18 @@ async function main() {
        on conflict (id) do nothing`,
       [JSON.stringify(dishes.map((d) => ({ ...d, course: courseOf(d.name) })))],
     );
+
+    for (const demo of DEMO_USERS) {
+      await client.query(
+        `insert into users (name, email, diet, allergens, city, area, lat, lng, street, address, default_budget, password_hash)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, '12 Demo Street', '12 Demo Street, ' || $6 || ', ' || $5, 500, $9)
+         on conflict (email) do update set
+           (name, diet, allergens, city, area, lat, lng, street, address, default_budget, password_hash) =
+           (excluded.name, excluded.diet, excluded.allergens, excluded.city, excluded.area, excluded.lat, excluded.lng,
+            excluded.street, excluded.address, excluded.default_budget, excluded.password_hash)`,
+        [...demo, await hashPassword(DEMO_PASSWORD)],
+      );
+    }
     await client.query("commit");
 
     const { rows } = await client.query(

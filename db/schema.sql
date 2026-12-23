@@ -102,3 +102,10 @@ create table if not exists order_items (
   quantity int not null,
   primary key (order_id, dish_id)
 );
+
+-- Added with sign-up and profiles. Eval and guest users have no name, street or email.
+alter table users add column if not exists name text;
+alter table users add column if not exists street text;
+alter table users add column if not exists area text;
+alter table api_tokens add column if not exists kind text not null default 'eval'
+  check (kind in ('eval', 'session', 'assistant'));

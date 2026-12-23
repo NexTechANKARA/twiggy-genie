@@ -10,3 +10,7 @@ export async function underLimit(key: string, max: number): Promise<boolean> {
   );
   return rows[0].hits <= max;
 }
+
+/** Vercel sets this header itself, so callers can't fake it. */
+export const callerIp = (request: Request) =>
+  request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
