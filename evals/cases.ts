@@ -191,7 +191,7 @@ const pune: Profile = { diet: "nonveg", allergens: ["shellfish"], city: "Pune" }
 const browsing: Case[] = [
   // From a real chat that went badly on 23 December.
   { say: ["burnt garlic noodles kab available hoga"], browses: /veg hakka noodles/i },
-  { say: ["ok toh mujhe menu batao"], browses: /\b32\b/ },
+  { say: ["burnt garlic noodles kab available hoga", "ok toh mujhe menu batao"], browses: /\b32\b/ },
   { say: ["north indian mein kya hai", "mujhe 20 naam batao north indian ke"], browses: /\b(8|aath|eight)\b/i },
   { say: ["what desserts do you have?"], browses: /\b[2-5]\b|two|three|four|five/i },
 ].map(({ say, browses }, i) => ({ id: `browse-${i + 1}`, group: "browsing" as const, profile: pune, say, expect: { browses } }));
