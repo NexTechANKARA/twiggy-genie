@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import type { Course } from "@/lib/course";
+import { avoidedAllergens } from "./cart";
 import { blockFor, etaMinutes, normalizeAllergens, untaggedAllergens, type VegType } from "./rules";
 import type { User } from "./users";
 
@@ -53,7 +54,9 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     [user.city],
   );
 
-  const allergens = [...new Set([...user.allergens, ...normalizeAllergens(filters.exclude_allergens ?? [])])];
+  const allergens = [
+    ...new Set([...(await avoidedAllergens(db, user)), ...normalizeAllergens(filters.exclude_allergens ?? [])]),
+  ];
   const wanted = words(filters.query ?? "").map(singular);
   const eta = (row: Row) => etaMinutes(row.prep_minutes, row, user);
 

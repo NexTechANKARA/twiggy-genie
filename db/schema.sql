@@ -57,3 +57,48 @@ create table if not exists rate_limits (
   hits         int not null,
   primary key (key, window_start)
 );
+
+create table if not exists carts (
+  user_id         uuid primary key references users on delete cascade,
+  restaurant_id   text references restaurants, -- null when the cart is empty
+  extra_allergens text[] not null default '{}' -- said in chat; kept until an order is placed
+);
+
+create table if not exists cart_items (
+  user_id  uuid not null references carts on delete cascade,
+  dish_id  text not null references dishes,
+  quantity int not null check (quantity between 1 and 50),
+  primary key (user_id, dish_id)
+);
+
+create table if not exists confirmations (
+  id         text primary key,
+  user_id    uuid not null references users on delete cascade,
+  cart_hash  text not null, -- what the user saw; any change to the cart breaks the match
+  level      text not null check (level in ('normal', 'high_value')),
+  expires_at timestamptz not null,
+  used_at    timestamptz
+);
+
+create table if not exists orders (
+  id              text primary key,
+  user_id         uuid not null references users on delete cascade,
+  restaurant_id   text not null references restaurants,
+  confirmation_id text not null unique references confirmations, -- one id can never make two orders
+  address         text not null,
+  total           int not null,
+  prep_minutes    int not null,
+  travel_minutes  int not null,
+  placed_at       timestamptz not null default now(),
+  cancelled_at    timestamptz -- every other status is worked out from placed_at
+);
+create index if not exists orders_user on orders (user_id, placed_at desc);
+
+create table if not exists order_items (
+  order_id text not null references orders on delete cascade,
+  dish_id  text not null references dishes,
+  name     text not null, -- name and price as they were when ordered
+  price    int not null,
+  quantity int not null,
+  primary key (order_id, dish_id)
+);

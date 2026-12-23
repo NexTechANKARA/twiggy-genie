@@ -82,7 +82,7 @@ type Point = { lat: number; lng: number };
 const ROAD_FACTOR = 1.3; // roads are longer than a straight line
 const RIDER_KMPH = 25;
 
-export function distanceKm(a: Point, b: Point): number {
+function distanceKm(a: Point, b: Point): number {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
@@ -90,6 +90,8 @@ export function distanceKm(a: Point, b: Point): number {
   return 12_742 * Math.asin(Math.sqrt(h)); // 12,742 km = Earth's diameter
 }
 
-export function etaMinutes(prepMinutes: number, from: Point, to: Point): number {
-  return prepMinutes + Math.ceil(((distanceKm(from, to) * ROAD_FACTOR) / RIDER_KMPH) * 60);
+export function travelMinutes(from: Point, to: Point): number {
+  return Math.ceil(((distanceKm(from, to) * ROAD_FACTOR) / RIDER_KMPH) * 60);
 }
+
+export const etaMinutes = (prepMinutes: number, from: Point, to: Point) => prepMinutes + travelMinutes(from, to);
