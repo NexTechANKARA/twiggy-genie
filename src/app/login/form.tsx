@@ -17,7 +17,7 @@ export function LogInForm() {
   return (
     <>
       <h1 className="font-display text-4xl font-bold">Log in</h1>
-      <form onSubmit={login.onSubmit} noValidate className="mt-6 space-y-4">
+      <form method="post" onSubmit={login.onSubmit} noValidate className="mt-6 space-y-4">
         <Field label="Email" name="email" type="email" autoComplete="email" error={login.errorFor("email")} />
         <Field
           label="Password"
@@ -38,7 +38,7 @@ export function LogInForm() {
         </Link>
       </p>
 
-      <form onSubmit={guest.onSubmit} className="mt-10 border-t border-line pt-6">
+      <form method="post" onSubmit={guest.onSubmit} className="mt-10 border-t border-line pt-6">
         <h2 className="text-lg font-semibold">Just looking?</h2>
         <p className="mb-3 text-muted">Try it as a vegetarian guest in Bengaluru with a peanut allergy. No sign-up.</p>
         <FormError>{guest.formError}</FormError>

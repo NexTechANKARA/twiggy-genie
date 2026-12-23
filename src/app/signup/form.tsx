@@ -26,7 +26,7 @@ export function SignUpForm() {
           Log in
         </Link>
       </p>
-      <form onSubmit={onSubmit} noValidate className="mt-6 space-y-6">
+      <form method="post" onSubmit={onSubmit} noValidate className="mt-6 space-y-6">
         <div className="space-y-4">
           <Field label="Name" name="name" autoComplete="name" error={errorFor("name")} />
           <Field label="Email" name="email" type="email" autoComplete="email" error={errorFor("email")} />

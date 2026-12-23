@@ -21,7 +21,7 @@ export function ProfileForm({ user }: { user: User }) {
   );
 
   return (
-    <form onSubmit={onSubmit} onChange={() => setSaved(false)} noValidate className="mt-6 space-y-6">
+    <form method="post" onSubmit={onSubmit} onChange={() => setSaved(false)} noValidate className="mt-6 space-y-6">
       <Field label="Name" name="name" autoComplete="name" defaultValue={user.name ?? ""} error={errorFor("name")} />
       <ProfileFields user={user} errorFor={errorFor} />
       <FormError>{formError}</FormError>

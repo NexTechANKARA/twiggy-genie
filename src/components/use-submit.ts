@@ -19,7 +19,10 @@ export async function send(url: string, body?: unknown, method = "POST"): Promis
   }
 }
 
-/** The shared form behaviour: one submit at a time, with an error per field. */
+/**
+ * The shared form behaviour: one submit at a time, with an error per field.
+ * Give the form method="post", or a click before this script loads would put the password in the URL.
+ */
 export function useSubmit(url: string, read: (form: FormData) => unknown, done: () => void, method = "POST") {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>();
