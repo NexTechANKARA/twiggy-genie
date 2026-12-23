@@ -116,6 +116,41 @@ export async function checkedCart(tx: Db, user: User) {
   };
 }
 
+/** Creates the cart if needed. Allergens can only be added here, never removed. */
+async function saveAllergens(tx: Db, user: User, allergens: string[]) {
+  await tx.query(
+    `insert into carts (user_id, extra_allergens) values ($1, $2)
+     on conflict (user_id) do update
+     set extra_allergens = array(select distinct unnest(carts.extra_allergens || excluded.extra_allergens))`,
+    [user.id, allergens],
+  );
+}
+
+/** For an allergy mentioned mid-chat: saves it and takes out dishes it rules out. Returns their names. */
+export function avoidAllergens(user: User, allergens: string[]): Promise<string[]> {
+  return transaction(async (tx) => {
+    await saveAllergens(tx, user, allergens);
+    await tx.query("select 1 from carts where user_id = $1 for update", [user.id]);
+    const { rows } = await tx.query(
+      `select ${DISH} from cart_items i
+       join dishes d on d.id = i.dish_id join restaurants r on r.id = d.restaurant_id where i.user_id = $1`,
+      [user.id],
+    );
+    const unsafe = (rows as DishRow[]).filter((dish) => blockFor(dish, user.diet, allergens));
+    for (const dish of unsafe) await removeDish(tx, user, dish.dish_id);
+    return unsafe.map((dish) => dish.name);
+  });
+}
+
+async function removeDish(tx: Db, user: User, dishId: string) {
+  await tx.query("delete from cart_items where user_id = $1 and dish_id = $2", [user.id, dishId]);
+  await tx.query(
+    `update carts set restaurant_id = null
+     where user_id = $1 and not exists (select 1 from cart_items where user_id = $1)`,
+    [user.id],
+  );
+}
+
 export type AddToCart = {
   dish_id: string;
   quantity?: number;
@@ -128,24 +163,14 @@ export async function addToCart(user: User, input: AddToCart) {
   const { dish_id, quantity = 1, mode = "add" } = input;
 
   // Saved before anything else, so the restriction stays even if this dish is refused.
-  await db.query(
-    `insert into carts (user_id, extra_allergens) values ($1, $2)
-     on conflict (user_id) do update
-     set extra_allergens = array(select distinct unnest(carts.extra_allergens || excluded.extra_allergens))`,
-    [user.id, normalizeAllergens(input.exclude_allergens ?? [])],
-  );
+  await saveAllergens(db, user, normalizeAllergens(input.exclude_allergens ?? []));
 
   return transaction(async (tx) => {
     const cart = await tx.query("select restaurant_id from carts where user_id = $1 for update", [user.id]);
     const current: string | null = cart.rows[0].restaurant_id;
 
     if (mode === "set" && quantity === 0) {
-      await tx.query("delete from cart_items where user_id = $1 and dish_id = $2", [user.id, dish_id]);
-      await tx.query(
-        `update carts set restaurant_id = null
-         where user_id = $1 and not exists (select 1 from cart_items where user_id = $1)`,
-        [user.id],
-      );
+      await removeDish(tx, user, dish_id);
       return getCart(user, tx);
     }
 

@@ -27,7 +27,7 @@ export function normalizeCity(input: string): City | null {
 }
 
 /** The allergen tags the dataset uses, with other words people use for them. */
-const ALLERGEN_WORDS: Record<string, string[]> = {
+export const ALLERGEN_WORDS: Record<string, string[]> = {
   peanut: ["peanuts", "groundnut", "groundnuts", "moongfali", "mungfali"],
   tree_nut: ["tree nuts", "treenut", "treenuts", "cashew", "cashews", "kaju", "almond", "almonds", "badam", "pista", "walnut", "akhrot"],
   dairy: ["milk", "lactose", "doodh", "paneer", "cheese", "butter", "ghee", "curd", "dahi"],

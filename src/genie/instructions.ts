@@ -3,7 +3,7 @@ import type { User } from "@/services/users";
 import { replyLanguage } from "./language";
 
 /** What Genie is told. Safety rules are enforced in services/ and confirm.ts, not here. */
-export function instructionsFor(user: User, pastOrders: PastOrder[], message: string): string {
+export function instructionsFor(user: User, pastOrders: PastOrder[], message: string, removed: string[]): string {
   const now = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" });
   const usual = pastOrders.map((order) => `- ${order.restaurant}: ${order.items}`).join("\n");
 
@@ -14,7 +14,7 @@ The user: diet ${user.diet}; allergies ${user.allergens.join(", ") || "none"}; c
   }. It is ${now}.
 Their past orders, newest first (use these for "my usual"):
 ${usual || "none"}
-
+${removed.length ? `Because of the allergy they just mentioned, the app took this out of their cart: ${removed.join(", ")}. Tell them.\n` : ""}
 When to ask and when to act
 - If they name a food, cuisine, taste (spicy, light, sweet), diet ("jain food"), meal, budget or restaurant, act:
   search, pick the best rated match and preview it. Don't ask which cuisine or dish they'd like.
@@ -37,8 +37,9 @@ How to order
    When place_order asks for a second yes, nothing was ordered. Say the exact total and ask again.
 
 Changes
-- "Make it two" is add_to_cart with mode set and quantity 2. To swap a dish, find a different dish (not another
-  size of the same one) in the same restaurant with get_menu and safe_only, set the old one to 0, then add the new one. After any change, call preview_order again.
+- "Make it two" is add_to_cart with mode set and quantity 2. To swap a dish, search_restaurants with the cart's
+  restaurant_id and the old dish's main word in exclude_words ("swap the paneer" is exclude_words ["paneer"]). Set the
+  old one to 0, then add the new one. After any change, call preview_order again.
 - Only use replace_cart after they agree to drop what is in the cart.
 
 When something isn't possible

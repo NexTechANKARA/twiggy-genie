@@ -7,6 +7,8 @@ import type { User } from "./users";
 export type SearchFilters = {
   query?: string;
   cuisine?: string;
+  restaurant_id?: string;
+  exclude_words?: string[];
   course?: Course;
   veg_only?: boolean;
   max_price?: number;
@@ -69,7 +71,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
 
   // Filters run one at a time, so an empty result can say which one emptied it.
   // The first three are about what the user asked for; the rest must hold for alternatives too.
-  const steps: [string, (row: Row) => boolean][] = [
+  const steps: [string | ((rows: Row[]) => string), (row: Row) => boolean][] = [
     [
       `Nothing in ${user.city} matches "${filters.query}".`,
       (row) => {
@@ -85,9 +87,21 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
       `No restaurant in ${user.city} has a matching ${filters.course}, at any price.`,
       (row) => !filters.course || row.course === filters.course,
     ],
+    ["That restaurant has nothing else that fits.", (row) => !filters.restaurant_id || row.restaurant_id === filters.restaurant_id],
+    [
+      `Every matching dish has ${filters.exclude_words?.join(" or ")} in it.`,
+      (row) => !filters.exclude_words?.some((word) => row.name.toLowerCase().includes(singular(word.toLowerCase()))),
+    ],
     ["Every matching restaurant is closed.", (row) => row.is_open],
     [
-      `None of the matching dishes are safe (diet: ${user.diet}; avoids: ${allergens.join(", ") || "nothing"}).`,
+      (blocked) => {
+        const found = allergens.filter((allergen) =>
+          blocked.some((row) => blockFor(row, "nonveg", [allergen])?.code === "ALLERGEN_BLOCKED"),
+        );
+        const diet = blocked.some((row) => blockFor(row, user.diet, [])) && `isn't allowed on a ${user.diet} diet`;
+        const contains = found.length > 0 && `contains ${found.join(" or ").replaceAll("_", " ")}`;
+        return `Every matching dish ${[contains, diet].filter(Boolean).join(" or ")}.`;
+      },
       (row) => !blockFor(row, user.diet, allergens),
     ],
     ["No vegetarian dish matches.", (row) => !filters.veg_only || row.veg_type === "veg"],
@@ -109,11 +123,10 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
   let matches = rows;
   let no_match_reason: string | null = null;
   for (const [reason, keep] of steps) {
-    matches = matches.filter(keep);
-    if (!matches.length) {
-      no_match_reason = reason;
-      break;
-    }
+    const kept = matches.filter(keep);
+    if (!kept.length) no_match_reason = typeof reason === "string" ? reason : reason(matches);
+    matches = kept;
+    if (no_match_reason) break;
   }
 
   const byRating = (a: Row, b: Row) => b.rating - a.rating || a.price - b.price || a.dish_id.localeCompare(b.dish_id);

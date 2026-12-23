@@ -22,6 +22,12 @@ export const SearchInput = z.object({
       "Only when the user names one: South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or " +
         "Desserts. Words like Jain, veg or light are not cuisines, so leave this out for them.",
     ),
+  restaurant_id: id.optional().describe("Search inside one restaurant, for example to swap a dish"),
+  exclude_words: z
+    .array(z.string().max(40))
+    .max(5)
+    .optional()
+    .describe("Words the dish name must not have, such as the dish being swapped out"),
   course: z.enum(COURSES).optional().describe("Use 'main' for lunch or dinner"),
   veg_only: z.boolean().optional(),
   max_price: z.number().positive().optional().describe("Highest price of one dish, in rupees"),

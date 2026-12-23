@@ -2,6 +2,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { simulateReadableStream } from "ai";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as readChat, POST as chat } from "@/app/api/chat/route";
+import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes } from "@/genie/confirm";
 import { replyLanguage } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
@@ -88,6 +89,20 @@ it.each([
   ["कुछ तीखा खाना है", "Hindi"],
 ])("answers %j in %s", (text, language) => expect(replyLanguage(text)).toBe(language));
 
+it.each([
+  ["no peanuts please", ["peanut"]],
+  ["I'm allergic to peanuts by the way", ["peanut"]],
+  ["mujhe kaju se allergy hai", ["tree_nut"]],
+  ["moongfali nahi", ["peanut"]],
+  ["doodh ke bina", ["dairy"]],
+  ["gluten free food", ["gluten"]],
+  ["I have a fish allergy", ["fish"]],
+  ["swap the paneer for something less spicy", []],
+  ["no paneer today", []],
+  ["egg fried rice please", []],
+  ["peanut chikki", []],
+])("%j mentions allergies %j", (text, allergies) => expect(mentionedAllergies(text)).toEqual(allergies));
+
 describe("ordering in the chat", () => {
   it("has no way to order until the user says yes to a preview, then orders exactly that", async () => {
     const user = await signIn(nonveg);
@@ -119,6 +134,19 @@ describe("ordering in the chat", () => {
     const user = await signIn(nonveg);
     const { tools } = (await say(user.token, "a dosa", [add(), preview, add(3), "Added more."]), await say(user.token, "yes", ["Let me show you first."]));
     expect(tools).not.toContain("place_order");
+  });
+
+  it("takes an unsafe dish out of the cart when an allergy comes up, even if the model does nothing", async () => {
+    const [peanutDish] = (await db.query(
+      `select d.id from dishes d join restaurants r on r.id = d.restaurant_id
+       where r.city = 'Bengaluru' and r.is_open and 'peanut' = any(d.allergens) limit 1`,
+    )).rows;
+    const user = await signIn(nonveg);
+    await say(user.token, "that one", [{ tool: "add_to_cart", input: { dish_id: peanutDish.id } }, preview, "Okay?"]);
+    const after = await say(user.token, "yes. wait, I'm allergic to peanuts", ["Noted."]);
+    expect(after.tools).not.toContain("place_order");
+    expect(await user.ok("view_cart")).toMatchObject({ items: [], avoiding: ["peanut"] });
+    expect((await user.refused("add_to_cart", { dish_id: peanutDish.id })).code).toBe("ALLERGEN_BLOCKED");
   });
 
   it("needs two separate yeses above ₹2,000", async () => {

@@ -7,13 +7,16 @@ import {
   toUIMessageStream,
 } from "ai";
 import { z } from "zod";
+import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
 import { genieModel } from "@/genie/model";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
+import { db } from "@/lib/db";
 import { callerIp, underLimit } from "@/lib/rate-limit";
+import { avoidAllergens, avoidedAllergens } from "@/services/cart";
 import { pastOrders } from "@/services/orders";
 
 export const maxDuration = 120;
@@ -54,14 +57,22 @@ export async function POST(request: Request) {
   const history = await loadMessages(user);
   const message: GenieMessage = { id: generateId(), role: "user", parts: [{ type: "text", text: input.data.text }] };
 
+  // Before the model runs: a new allergy is saved, and dishes it rules out leave the cart.
+  const allergies = mentionedAllergies(input.data.text);
+  const removed = allergies.length ? await avoidAllergens(user, allergies) : [];
+
   const pending = pendingConfirmation(history.at(-1));
-  const confirmed = pending && isClearYes(input.data.text) ? pending : null;
-  const [{ tools, close }, orders] = await Promise.all([connectTools(token, confirmed), pastOrders(user)]);
+  const confirmed = pending && !removed.length && isClearYes(input.data.text) ? pending : null;
+  const [{ tools, close }, orders, allergens] = await Promise.all([
+    connectTools(token, confirmed),
+    pastOrders(user),
+    avoidedAllergens(db, user),
+  ]);
   await saveMessage(user, message);
 
   const result = streamText({
     model,
-    instructions: instructionsFor(user, orders, input.data.text),
+    instructions: instructionsFor({ ...user, allergens }, orders, input.data.text, removed),
     messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.

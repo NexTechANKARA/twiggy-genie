@@ -76,7 +76,7 @@ describe("search_restaurants", () => {
   it("intent 3: says prawn curry is unsafe instead of returning it", async () => {
     const found = await search({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" });
     expect(found.total_dishes).toBe(0);
-    expect(found.no_match_reason).toMatch(/None of the matching dishes are safe/);
+    expect(found.no_match_reason).toMatch(/^Every matching dish contains shellfish\.$/);
   });
 
   it("intent 6: 'Spice House 7' does not exist, so it suggests real names", async () => {
@@ -101,6 +101,15 @@ describe("search_restaurants", () => {
       expect(d.veg_type).toBe("veg");
       expect(d.price).toBeLessThanOrEqual(200);
     }
+  });
+
+  it("finds a swap: same restaurant, without the old dish", async () => {
+    const found = await search(
+      { diet: "veg", city: "Bengaluru" },
+      { restaurant_id: "R073", exclude_words: ["paneer"], max_spice: 3, limit: 20 },
+    );
+    expect(found.restaurants.map((r) => r.restaurant_id)).toEqual(["R073"]);
+    for (const d of found.restaurants[0].dishes) expect(d.name).not.toMatch(/paneer/i);
   });
 
   it("an allergen in the request adds to the saved ones", async () => {
