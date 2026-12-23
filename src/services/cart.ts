@@ -65,7 +65,7 @@ export async function getCart(user: User, tx: Db = db) {
 
   const warnings: string[] = [];
   if (user.default_budget && total > user.default_budget) {
-    warnings.push(`The total ₹${total} is over the user's usual budget of ₹${user.default_budget}.`);
+    warnings.push(`₹${total.toLocaleString("en-IN")} is over the usual budget of ₹${user.default_budget.toLocaleString("en-IN")}.`);
   }
   const unknown = untaggedAllergens(allergens);
   if (unknown.length && first) {

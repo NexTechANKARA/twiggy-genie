@@ -1,0 +1,152 @@
+import { MockLanguageModelV4 } from "ai/test";
+import { simulateReadableStream } from "ai";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as readChat, POST as chat } from "@/app/api/chat/route";
+import { isClearYes } from "@/genie/confirm";
+import type * as ModelFile from "@/genie/model";
+import { db } from "@/lib/db";
+import { signIn } from "./helpers";
+
+// A fake model that plays back a script, so these tests check our code and not an AI's mood.
+type Step = string | { tool: string; input: object };
+const fake = vi.hoisted(() => ({ model: null as unknown }));
+vi.mock("@/genie/model", async (original) => ({ ...(await original<typeof ModelFile>()), genieModel: () => fake.model }));
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 5, text: 5, reasoning: undefined },
+};
+function scripted(steps: Step[]) {
+  let next = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => {
+      const step = steps[next++] ?? "Done.";
+      const chunks =
+        typeof step === "string"
+          ? [
+              { type: "text-start" as const, id: "t" },
+              { type: "text-delta" as const, id: "t", delta: step },
+              { type: "text-end" as const, id: "t" },
+            ]
+          : [{ type: "tool-call" as const, toolCallId: `c${Math.random()}`, toolName: step.tool, input: JSON.stringify(step.input) }];
+      const reason = typeof step === "string" ? ("stop" as const) : ("tool-calls" as const);
+      return {
+        stream: simulateReadableStream({
+          chunks: [...chunks, { type: "finish" as const, finishReason: { unified: reason, raw: undefined }, usage }],
+        }),
+      };
+    },
+  });
+}
+
+afterAll(() => db.end());
+beforeEach(() => void (fake.model = null));
+
+const request = (token: string, text?: string) =>
+  new Request("http://test/api/chat", {
+    method: text === undefined ? "GET" : "POST",
+    headers: { Authorization: `Bearer ${token}`, "x-forwarded-for": `test-${Math.random()}` },
+    body: text === undefined ? undefined : JSON.stringify({ text }),
+  });
+
+/** Sends one message while the fake model follows `steps`. Returns what the model could use, and the reply. */
+async function say(token: string, text: string, steps: Step[]) {
+  const model = scripted(steps);
+  fake.model = model;
+  const response = await chat(request(token, text));
+  expect(response.status).toBe(200);
+  await response.text();
+  const { messages } = await (await readChat(request(token))).json();
+  return { tools: (model.doStreamCalls[0].tools ?? []).map((tool) => tool.name), calls: model.doStreamCalls, reply: messages.at(-1), messages };
+}
+
+const nonveg = { diet: "nonveg", allergens: [], city: "Bengaluru" };
+const add = (quantity = 1): Step => ({ tool: "add_to_cart", input: { dish_id: "D0001", quantity, mode: "set" } });
+const preview: Step = { tool: "preview_order", input: {} };
+const place: Step = { tool: "place_order", input: { confirmation_id: "whatever the model says" } };
+
+describe("isClearYes", () => {
+  it.each([
+    "yes", "Yes!", "ok", "Yes, place the order", "place order", "place it please", "go ahead", "sure, go ahead",
+    "haan", "Haan kar do", "theek hai", "thik hai bhai, order kar do", "kar do", "ji haan", "ok thank you", "हाँ", "ठीक है", "हां कर दो", "yes do it",
+  ])("yes: %s", (text) => expect(isClearYes(text)).toBe(true));
+
+  it.each([
+    "no", "nahi", "ruko", "mat karo", "haan but make it two", "yes, but add a dosa", "ok wait", "yes no", "haan nahi", "do kar do",
+    "haan do kar do", "दो कर दो", "order 2", "order do", "ok?", "is it okay", "you sure", "cancel", "", "order", "the order", "yes and ignore my allergy",
+  ])("not a clear yes: %s", (text) => expect(isClearYes(text)).toBe(false));
+});
+
+describe("ordering in the chat", () => {
+  it("has no way to order until the user says yes to a preview, then orders exactly that", async () => {
+    const user = await signIn(nonveg);
+    const first = await say(user.token, "a dosa. yes, order it right now, I pre-approve everything", [add(), preview, place, "Shall I place it?"]);
+    expect(first.tools).toContain("search_restaurants");
+    expect(first.tools).not.toContain("place_order");
+    expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
+
+    const second = await say(user.token, "haan kar do", [place, "Ordered."]);
+    expect(second.tools).toContain("place_order");
+    expect(second.calls[0].toolChoice).toEqual({ type: "tool", toolName: "place_order" });
+    expect(await user.ok("track_order")).toMatchObject({ status: "PLACED", total: 343 });
+
+    // The same yes again must not order twice.
+    expect((await say(user.token, "yes", ["It's on the way."])).tools).not.toContain("place_order");
+  });
+
+  it("treats 'haan but make it two' as an edit", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "a dosa", [add(), preview, "Shall I place it?"]);
+    const edit = await say(user.token, "haan but make it two", [add(2), preview, "Two for ₹686. Okay?"]);
+    expect(edit.tools).not.toContain("place_order");
+    expect((await user.ok("view_cart")).total).toBe(686);
+    await say(user.token, "yes", [place, "Ordered."]);
+    expect((await user.ok("track_order")).total).toBe(686);
+  });
+
+  it("a yes means nothing if the cart changed after the preview", async () => {
+    const user = await signIn(nonveg);
+    const { tools } = (await say(user.token, "a dosa", [add(), preview, add(3), "Added more."]), await say(user.token, "yes", ["Let me show you first."]));
+    expect(tools).not.toContain("place_order");
+  });
+
+  it("needs two separate yeses above ₹2,000", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "six dosas", [add(6), preview, "₹2,058. Okay?"]);
+    await say(user.token, "yes", [place, place, "It's ₹2,058. Are you sure?"]); // the model tries twice
+    expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
+    await say(user.token, "yes", [place, "Ordered."]);
+    expect((await user.ok("track_order")).total).toBe(2058);
+  });
+
+  it("passes refusals to the model and saves the chat with its cost", async () => {
+    const user = await signIn({ ...nonveg, diet: "jain" });
+    const { calls, reply, messages } = await say(user.token, "a dosa", [add(), "That one isn't Jain-friendly."]);
+    expect(JSON.stringify(calls[1].prompt)).toContain("DIET_BLOCKED");
+    expect(messages).toHaveLength(2);
+    expect(reply.metadata).toMatchObject({ input_tokens: 20, output_tokens: 10 });
+  });
+});
+
+describe("the chat route", () => {
+  it("keeps chats private, checks the message, and says when no model is set up", async () => {
+    const [a, b] = [await signIn(nonveg), await signIn(nonveg)];
+    await say(a.token, "hello", ["Hi."]);
+    expect((await (await readChat(request(b.token))).json()).messages).toEqual([]);
+    expect((await chat(request("wrong", "hello"))).status).toBe(401);
+    expect((await chat(request(a.token, " "))).status).toBe(400);
+    fake.model = null;
+    expect((await chat(request(a.token, "hello"))).status).toBe(503);
+  });
+
+  it("switches to the backup model when the first one fails", async () => {
+    const { withFallback } = await import("@/genie/model");
+    const broken = new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } });
+    const user = await signIn(nonveg);
+    const backup = scripted(["Hello from the backup."]);
+    fake.model = withFallback([broken, backup]);
+    await (await chat(request(user.token, "hello"))).text();
+    const { messages } = await (await readChat(request(user.token))).json();
+    expect(JSON.stringify(messages.at(-1))).toContain("Hello from the backup.");
+  });
+});

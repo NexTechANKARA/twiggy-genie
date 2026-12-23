@@ -1,0 +1,32 @@
+import { createMCPClient } from "@ai-sdk/mcp";
+import type { ToolSet } from "ai";
+import { handleMcp } from "@/lib/mcp-handler";
+
+/**
+ * Genie's tools come from our own MCP server, signed in as the user, exactly like Claude or Cursor.
+ * Requests go through the real MCP protocol and token check. They skip the network because the
+ * server runs in the same app.
+ */
+export async function connectTools(token: string, confirmationId: string | null) {
+  const client = await createMCPClient({
+    transport: {
+      type: "http",
+      url: "http://twiggy.internal/mcp",
+      headers: { Authorization: `Bearer ${token}` },
+      fetch: (url, init) => handleMcp(new Request(url, init)),
+    },
+  });
+  const { place_order, ...tools } = (await client.tools()) as ToolSet;
+
+  // Without a clear yes the model has no way to order. With one, it can only order what was shown,
+  // once per message: a repeated call gets the first answer again.
+  if (confirmationId) {
+    let result: unknown;
+    tools.place_order = {
+      ...place_order,
+      execute: (_input: unknown, options: Parameters<NonNullable<typeof place_order.execute>>[1]) =>
+        (result ??= place_order.execute!({ confirmation_id: confirmationId }, options)),
+    } as ToolSet[string];
+  }
+  return { tools, close: () => client.close() };
+}

@@ -1,0 +1,100 @@
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  generateId,
+  isStepCount,
+  streamText,
+  toUIMessageStream,
+} from "ai";
+import { z } from "zod";
+import { isClearYes, pendingConfirmation } from "@/genie/confirm";
+import { clearMessages, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
+import { instructionsFor } from "@/genie/instructions";
+import { genieModel } from "@/genie/model";
+import { connectTools } from "@/genie/tools";
+import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
+import { callerIp, underLimit } from "@/lib/rate-limit";
+import { pastOrders } from "@/services/orders";
+
+export const maxDuration = 120;
+
+const MAX_STEPS = 8;
+const Input = z.object({ text: z.string().trim().min(1).max(1000) });
+
+export function GET(request: Request) {
+  return api(request, async (user) => ({ messages: await loadMessages(user) }));
+}
+
+export function DELETE(request: Request) {
+  return api(request, async (user) => {
+    await clearMessages(user);
+    return { ok: true };
+  });
+}
+
+/** One turn of the conversation. Only the new text is sent; the history comes from the database. */
+export async function POST(request: Request) {
+  const caller = await identify(request);
+  if (!caller) return notSignedIn();
+  const { user, token } = caller;
+
+  const input = Input.safeParse(await body(request));
+  if (!input.success) return fail(400, "BAD_REQUEST", "Write a message of up to 1,000 characters.");
+
+  const allowed =
+    (await underLimit(`chat:${user.id}`, 15)) &&
+    (await underLimit(`chat:${user.id}`, 150, "day")) &&
+    (await underLimit(`chat:${callerIp(request)}`, 400, "day"));
+  if (!allowed) return tooMany();
+
+  const model = genieModel();
+  if (!model) return fail(503, "NO_MODEL", "Genie has no AI model set up yet.");
+
+  const started = Date.now();
+  const history = await loadMessages(user);
+  const message: GenieMessage = { id: generateId(), role: "user", parts: [{ type: "text", text: input.data.text }] };
+
+  const pending = pendingConfirmation(history.at(-1));
+  const confirmed = pending && isClearYes(input.data.text) ? pending : null;
+  const [{ tools, close }, orders] = await Promise.all([connectTools(token, confirmed), pastOrders(user)]);
+  await saveMessage(user, message);
+
+  const result = streamText({
+    model,
+    instructions: instructionsFor(user, orders),
+    messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
+    tools,
+    // After a clear yes, ordering isn't left to the model's judgement.
+    prepareStep: ({ stepNumber }) =>
+      confirmed && stepNumber === 0 ? { toolChoice: { type: "tool", toolName: "place_order" } } : undefined,
+    stopWhen: isStepCount(MAX_STEPS),
+    maxRetries: 1,
+    temperature: 0.2,
+    timeout: { totalMs: 110_000, chunkMs: 30_000 },
+    onError: ({ error }) => console.error("Genie failed", error),
+  });
+  result.consumeStream(); // finish and save the reply even if the user closes the tab
+
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream<typeof tools, GenieMessage>({
+      stream: result.stream,
+      originalMessages: [...history, message],
+      generateMessageId: generateId,
+      messageMetadata: ({ part }) =>
+        part.type === "finish"
+          ? {
+              input_tokens: part.totalUsage.inputTokens,
+              output_tokens: part.totalUsage.outputTokens,
+              ms: Date.now() - started,
+            }
+          : part.type === "finish-step"
+            ? { model: part.response.modelId }
+            : undefined,
+      onError: () => "Genie couldn't answer just now. Your cart is safe. Try again in a minute.",
+      onEnd: async ({ responseMessage }) => {
+        await close();
+        if (responseMessage.parts.length) await saveMessage(user, responseMessage);
+      },
+    }),
+  });
+}

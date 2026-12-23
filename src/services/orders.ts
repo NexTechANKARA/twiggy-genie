@@ -25,7 +25,7 @@ export function previewOrder(user: User) {
   return transaction(async (tx) => {
     const { hash, prep_minutes, travel_minutes, ...cart } = await checkedCart(tx, user);
     const warnings = [...cart.warnings];
-    if (cart.total > HIGH_VALUE) warnings.push(`This is above ₹${HIGH_VALUE}, so place_order will ask for a second yes.`);
+    if (cart.total > HIGH_VALUE) warnings.push(`Orders above ₹${HIGH_VALUE.toLocaleString("en-IN")} need a second yes.`);
     return {
       ...cart,
       warnings,
@@ -157,4 +157,18 @@ export async function cancelOrder(user: User, orderId: string) {
     );
   }
   return order;
+}
+
+export type PastOrder = { restaurant: string; items: string };
+
+/** Short summaries of the last few orders, so Genie knows "my usual". */
+export async function pastOrders(user: User): Promise<PastOrder[]> {
+  const { rows } = await db.query(
+    `select r.name restaurant, string_agg(i.quantity || ' x ' || i.name || ' (' || i.dish_id || ')', ', ') items
+     from orders o join restaurants r on r.id = o.restaurant_id join order_items i on i.order_id = o.id
+     where o.user_id = $1 and o.cancelled_at is null
+     group by o.id, r.name order by o.placed_at desc limit 5`,
+    [user.id],
+  );
+  return rows;
 }

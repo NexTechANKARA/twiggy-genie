@@ -109,3 +109,14 @@ alter table users add column if not exists street text;
 alter table users add column if not exists area text;
 alter table api_tokens add column if not exists kind text not null default 'eval'
   check (kind in ('eval', 'session', 'assistant'));
+
+-- The Genie chat. One running conversation per user.
+create table if not exists messages (
+  id         text primary key,
+  user_id    uuid not null references users on delete cascade,
+  seq        bigint generated always as identity,
+  role       text not null check (role in ('user', 'assistant')),
+  parts      jsonb not null,
+  metadata   jsonb -- model, tokens and time, for the evals
+);
+create index if not exists messages_user on messages (user_id, seq);
