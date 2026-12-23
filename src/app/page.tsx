@@ -1,23 +1,18 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Chat } from "@/components/chat/chat";
 import { Header } from "@/components/header";
+import { loadMessages } from "@/genie/history";
 import { currentUser } from "@/lib/session";
+import { getCart } from "@/services/cart";
 
 export default async function Home() {
   const user = await currentUser();
   if (!user) redirect("/login");
+  const [messages, cart] = await Promise.all([loadMessages(user), getCart(user)]);
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-xl px-6 py-10">
-        <h1 className="font-display text-4xl font-bold">Hi {user.name ?? "there"}</h1>
-        <p className="mt-2">The Genie chat is being built. You can already order from your own AI assistant.</p>
-        <p className="mt-4">
-          <Link href="/profile" className="font-semibold text-leaf underline">
-            Connect an assistant
-          </Link>
-        </p>
-      </main>
+      <Chat initialMessages={messages} initialCart={cart} name={user.name} />
     </>
   );
 }

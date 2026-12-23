@@ -1,0 +1,79 @@
+"use client";
+
+import { getToolName, isToolUIPart } from "ai";
+import type { GenieMessage } from "@/genie/history";
+import { Button } from "../ui";
+import { OrderTracker } from "./order-tracker";
+import { Ticket, Warnings } from "./ticket";
+import { ToolStep } from "./tool-step";
+import { rupees, type Order, type Preview, type ToolError } from "./types";
+
+type McpResult = { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { text?: string }[] };
+
+/** `onYes` is passed only for the newest message, so old tickets have no live button. */
+export function Message({ message, onYes }: { message: GenieMessage; onYes?: () => void }) {
+  if (message.role === "user") {
+    return (
+      <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-leaf px-4 py-2 whitespace-pre-wrap text-white">
+        {message.parts.map((part) => (part.type === "text" ? part.text : "")).join("")}
+      </p>
+    );
+  }
+
+  const tools = message.parts.filter(isToolUIPart).map((part) => {
+    const output = part.state === "output-available" ? (part.output as McpResult) : undefined;
+    const failed: ToolError | undefined = part.state === "output-error" ? { code: "INTERNAL", message: "Something went wrong." } : undefined;
+    return {
+      id: part.toolCallId,
+      name: getToolName(part),
+      input: part.input as Record<string, unknown> | undefined,
+      result: output?.isError ? undefined : output?.structuredContent,
+      error: output?.isError ? readError(output) : failed,
+      done: Boolean(output ?? failed),
+    };
+  });
+  const text = message.parts.flatMap((part) => (part.type === "text" ? part.text.replaceAll("**", "") : [])).join("\n").trim();
+
+  // Only the newest ticket of each reply matters: a changed order replaces the earlier one.
+  const last = tools.findLast((tool) => ["preview_order", "place_order", "track_order", "cancel_order"].includes(tool.name) && tool.done);
+  const preview = last?.name === "preview_order" ? (last.result as Preview | undefined) : undefined;
+  const order = last && last.name !== "preview_order" ? (last.result as Order | undefined) : undefined;
+  const secondYes = last?.error?.code === "HIGH_VALUE_CONFIRMATION_REQUIRED" ? last.error : undefined;
+
+  return (
+    <div className="max-w-[95%] space-y-3">
+      {tools.length > 0 && (
+        <div className="space-y-1">
+          {tools.map(({ id, ...tool }) => (
+            <ToolStep key={id} {...tool} />
+          ))}
+        </div>
+      )}
+      {preview && (
+        <div className="max-w-md bg-leaf-tint p-4">
+          <Ticket title={preview.restaurant?.name ?? ""} items={preview.items} total={preview.total}>
+            <p className="mt-3">Arrives in about {preview.eta_minutes} minutes</p>
+            <p className="text-sm text-muted">{preview.address}</p>
+            <Warnings>{preview.warnings}</Warnings>
+          </Ticket>
+        </div>
+      )}
+      {order && (
+        <div className="max-w-md bg-leaf-tint p-4">
+          <OrderTracker key={order.order_id + order.status} order={order} />
+        </div>
+      )}
+      {text && <p className="text-lg whitespace-pre-wrap">{text}</p>}
+      {onYes && preview && <Button onClick={onYes}>Place order for {rupees(preview.total)}</Button>}
+      {onYes && secondYes && <Button onClick={onYes}>Yes, order for {rupees(secondYes.total ?? 0)}</Button>}
+    </div>
+  );
+}
+
+function readError(output: McpResult): ToolError {
+  try {
+    return JSON.parse(output.content?.[0]?.text ?? "").error;
+  } catch {
+    return { code: "INVALID", message: output.content?.[0]?.text ?? "Something went wrong." };
+  }
+}

@@ -2,7 +2,7 @@
 
 Order food from any AI assistant, over MCP. Built for India AI Open, Round 2 (AI Engineer, Build).
 
-> Work in progress. The status table shows what works today.
+> Work in progress. The status table shows what is built so far.
 
 | Part | Status |
 |---|---|
@@ -12,7 +12,8 @@ Order food from any AI assistant, over MCP. Built for India AI Open, Round 2 (AI
 | Cart, confirmation flow, orders, status simulator | Done |
 | REST API on the same services | Done |
 | Sign up, log in, guest, profile | Done |
-| Genie chat | Next |
+| Genie chat: streaming, tool trace, live cart, live order tracking | Done |
+| Hinglish | Built, being tested with the real model |
 | Evals | Next |
 
 ## Try it
@@ -45,7 +46,7 @@ You need Node 22 and a Postgres database.
 
 ```bash
 npm install
-cp .env.example .env    # then set DATABASE_URL
+cp .env.example .env    # then set DATABASE_URL and one AI key
 export $(grep -v '^#' .env | xargs)
 npm run db:setup        # creates tables and loads data/, safe to repeat
 npm run dev
@@ -69,6 +70,8 @@ Same bearer token and same rules as the MCP tools.
 
 - **Ordering takes two steps.** `preview_order` returns a confirmation id that lasts 10 minutes, works once, and stops
   working if the cart changes. `place_order` accepts nothing else.
+- **Genie can't order without a yes.** The chat server removes `place_order` from the model's tools until the user's
+  message is a clear yes to the preview they were just shown (`src/genie/confirm.ts`). "Haan, but make it two" is an edit.
 - **Above ₹2,000** the first `place_order` orders nothing and returns a new id for a second yes.
 - **Diet, allergens and closed restaurants** are checked when adding, previewing and ordering.
 - **Order status** follows a demo clock: accepted after 30 seconds, cooking after 90, then 1 minute of prep or travel
