@@ -39,6 +39,9 @@ type Row = {
 };
 
 const DISHES_PER_RESTAURANT = 3;
+const MAX_ALTERNATIVES = 3;
+const ASKED_FOR = 3; // how many of the filter steps describe the request: words, cuisine, course
+const plainName = (row: Row) => row.name.replace(/ \(.*\)$/, "");
 const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, "") : word);
 
@@ -61,6 +64,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
   const eta = (row: Row) => etaMinutes(row.prep_minutes, row, user);
 
   // Filters run one at a time, so an empty result can say which one emptied it.
+  // The first three are about what the user asked for; the rest must hold for alternatives too.
   const steps: [string, (row: Row) => boolean][] = [
     [
       `Nothing in ${user.city} matches "${filters.query}".`,
@@ -105,8 +109,34 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     }
   }
 
-  matches.sort((a, b) => b.rating - a.rating || a.price - b.price || a.dish_id.localeCompare(b.dish_id));
+  const byRating = (a: Row, b: Row) => b.rating - a.rating || a.price - b.price || a.dish_id.localeCompare(b.dish_id);
+  matches.sort(byRating);
   const groups = Map.groupBy(matches, (row) => row.restaurant_id);
+
+  // Nothing found: offer safe dishes that keep every limit and share the most words with the request.
+  const shared = (row: Row) => {
+    const text = words(row.name).map(singular);
+    return wanted.filter((word) => text.includes(word)).length;
+  };
+  const alternatives = matches.length
+    ? []
+    : rows
+        .filter((row) => steps.slice(ASKED_FOR).every(([, keep]) => keep(row)) && (filters.course ?? "main") === row.course)
+        .sort((a, b) => shared(b) - shared(a) || byRating(a, b))
+        .filter((row, i, all) => all.findIndex((other) => plainName(other) === plainName(row)) === i)
+        .slice(0, MAX_ALTERNATIVES);
+
+  const describe = (row: Row) => ({
+    dish_id: row.dish_id,
+    name: row.name,
+    price: row.price,
+    veg_type: row.veg_type,
+    course: row.course,
+    spice_level: row.spice_level,
+    rating: row.rating,
+    allergens: row.allergens,
+    eta_minutes: eta(row),
+  });
 
   const unknown = untaggedAllergens(allergens);
   return {
@@ -117,19 +147,10 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
       name: dishes[0].restaurant,
       cuisine: dishes[0].cuisine,
       rating: dishes[0].restaurant_rating,
-      dishes: dishes.slice(0, DISHES_PER_RESTAURANT).map((dish) => ({
-        dish_id: dish.dish_id,
-        name: dish.name,
-        price: dish.price,
-        veg_type: dish.veg_type,
-        course: dish.course,
-        spice_level: dish.spice_level,
-        rating: dish.rating,
-        allergens: dish.allergens,
-        eta_minutes: eta(dish),
-      })),
+      dishes: dishes.slice(0, DISHES_PER_RESTAURANT).map(describe),
     })),
     no_match_reason,
+    alternatives: alternatives.map((row) => ({ ...describe(row), restaurant: row.restaurant })),
     similar_restaurants: matches.length ? [] : similarNames(rows, wanted),
     warning: unknown.length
       ? `Dishes have no tag for: ${unknown.join(", ")}. We only checked dish names, so confirm with the restaurant.`

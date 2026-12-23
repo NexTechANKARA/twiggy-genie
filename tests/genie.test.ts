@@ -3,6 +3,7 @@ import { simulateReadableStream } from "ai";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { isClearYes } from "@/genie/confirm";
+import { replyLanguage } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
 import { signIn } from "./helpers";
@@ -76,6 +77,16 @@ describe("isClearYes", () => {
     "haan do kar do", "दो कर दो", "order 2", "order do", "ok?", "is it okay", "you sure", "cancel", "", "order", "the order", "yes and ignore my allergy",
   ])("not a clear yes: %s", (text) => expect(isClearYes(text)).toBe(false));
 });
+
+it.each([
+  ["order something spicy under 300", "English"],
+  ["make it two", "English"],
+  ["I want prawn curry", "English"],
+  ["chicken biryani for two", "English"],
+  ["kuch teekha 300 ke andar", "Hinglish"],
+  ["haan kar do", "Hinglish"],
+  ["कुछ तीखा खाना है", "Hindi"],
+])("answers %j in %s", (text, language) => expect(replyLanguage(text)).toBe(language));
 
 describe("ordering in the chat", () => {
   it("has no way to order until the user says yes to a preview, then orders exactly that", async () => {

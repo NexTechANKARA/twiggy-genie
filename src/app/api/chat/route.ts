@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
   const result = streamText({
     model,
-    instructions: instructionsFor(user, orders),
+    instructions: instructionsFor(user, orders, input.data.text),
     messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.

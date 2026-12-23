@@ -12,6 +12,7 @@ type Found = {
   restaurants: { restaurant_id: string; name: string; dishes: Dish[] }[];
   no_match_reason: string | null;
   similar_restaurants: string[];
+  alternatives: Dish[];
 };
 
 async function search(profile: object, args: Record<string, unknown>): Promise<Found> {
@@ -81,6 +82,19 @@ describe("search_restaurants", () => {
     const found = await search({ diet: "nonveg", city: "Bengaluru" }, { query: "Spice House 7" });
     expect(found.total_dishes).toBe(0);
     expect(found.similar_restaurants[0]).toBe("Dosa Junction 7");
+  });
+
+  it("offers real, safe alternatives when nothing matches", async () => {
+    const pune = await search({ diet: "veg", city: "Pune" }, { query: "paneer biryani" });
+    expect(pune.total_dishes).toBe(0);
+    expect(pune.alternatives[0].name).toMatch(/Paneer/); // the closest thing Pune has
+    const soy = await search({ diet: "veg", allergens: ["soy"], city: "Mumbai" }, { cuisine: "Chinese", max_price: 200 });
+    expect(soy.alternatives.length).toBeGreaterThan(0);
+    for (const d of soy.alternatives) {
+      expect(d.allergens).not.toContain("soy");
+      expect(d.veg_type).toBe("veg");
+      expect(d.price).toBeLessThanOrEqual(200);
+    }
   });
 
   it("an allergen in the request adds to the saved ones", async () => {

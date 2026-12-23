@@ -1,0 +1,14 @@
+// Which language to answer in. Left to itself, the model drifts into Hinglish for English messages.
+const HINGLISH = new Set(
+  (
+    "haan haa nahi nahin mat kuch koi khana khaana khane chahiye chahie mangwa mangao mangwao karo kardo kar kya hai hain " +
+    "mujhe mera meri mere hum bhai yaar aur ya ke ki ka ko se wala wali teekha tikha meetha halka sasta kam zyada jyada andar " +
+    "bina moongfali doodh anda jhinga theek thik accha acha jaldi abhi bhook bhookh lagi raha rahi dikhao batao ruko wahi"
+  ).split(" "),
+);
+
+export function replyLanguage(text: string): "English" | "Hindi" | "Hinglish" {
+  if (/\p{Script=Devanagari}/u.test(text)) return "Hindi";
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  return words.some((word) => HINGLISH.has(word)) ? "Hinglish" : "English";
+}

@@ -34,6 +34,9 @@ const SearchOutput = z.object({
     }),
   ),
   no_match_reason: z.string().nullable(),
+  alternatives: z
+    .array(dish.extend({ eta_minutes: z.number(), restaurant: z.string() }))
+    .describe("When nothing matched: real, safe dishes to suggest instead. Ask before adding one."),
   similar_restaurants: z.array(z.string()).describe("Close names, when the one asked for does not exist"),
   warning: z.string().nullable(),
 });
