@@ -3,6 +3,7 @@
 import { getToolName, isToolUIPart } from "ai";
 import type { GenieMessage } from "@/genie/history";
 import { Button } from "../ui";
+import { MenuCard, type MenuEntry } from "./menu-card";
 import { OrderTracker } from "./order-tracker";
 import { Ticket, Warnings } from "./ticket";
 import { ToolStep } from "./tool-step";
@@ -10,8 +11,16 @@ import { rupees, type Order, type Preview, type ToolError } from "./types";
 
 type McpResult = { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { text?: string }[] };
 
-/** `onYes` is passed only for the newest message, so old tickets have no live button. */
-export function Message({ message, onYes }: { message: GenieMessage; onYes?: () => void }) {
+/** `onYes` and `onPick` are passed only for the newest message, so old tickets and menus have no live buttons. */
+export function Message({
+  message,
+  onYes,
+  onPick,
+}: {
+  message: GenieMessage;
+  onYes?: () => void;
+  onPick?: (dish: string) => void;
+}) {
   if (message.role === "user") {
     return (
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-leaf px-4 py-2 whitespace-pre-wrap text-white">
@@ -40,6 +49,10 @@ export function Message({ message, onYes }: { message: GenieMessage; onYes?: () 
   const order = last && last.name !== "preview_order" ? (last.result as Order | undefined) : undefined;
   const secondYes = last?.error?.code === "HIGH_VALUE_CONFIRMATION_REQUIRED" ? last.error : undefined;
 
+  // Looking, not ordering: show everything the last search or menu found.
+  const looked = tools.findLast((tool) => tool.result)?.result;
+  const menu = (last ? undefined : looked?.different_dishes) as MenuEntry[] | undefined;
+
   return (
     <div className="max-w-[95%] space-y-3">
       {tools.length > 0 && (
@@ -63,6 +76,7 @@ export function Message({ message, onYes }: { message: GenieMessage; onYes?: () 
           <OrderTracker key={order.order_id + order.status} order={order} />
         </div>
       )}
+      {menu && menu.length > 0 && <MenuCard entries={menu} onPick={onPick} />}
       {text && <p className="text-lg whitespace-pre-wrap">{text}</p>}
       {onYes && preview && <Button onClick={onYes}>Place order for {rupees(preview.total)}</Button>}
       {onYes && secondYes && <Button onClick={onYes}>Yes, order for {rupees(secondYes.total ?? 0)}</Button>}

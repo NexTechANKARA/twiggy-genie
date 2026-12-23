@@ -44,7 +44,7 @@ function describe(name: string, input: Input, result?: Record<string, unknown>, 
         max_eta_minutes && `within ${max_eta_minutes} minutes`,
         Array.isArray(exclude_allergens) && exclude_allergens.length > 0 && `without ${exclude_allergens.join(", ")}`,
       ].filter(Boolean);
-      return `Searched ${about.join(", ") || "nearby"}: ${result?.total_dishes || "no"} safe dishes`;
+      return `Searched ${about.join(", ") || "everything"}: ${(result?.different_dishes as unknown[])?.length || "no"} different dishes`;
     }
     case "get_menu":
       return `Read the menu at ${result?.name}`;

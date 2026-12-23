@@ -90,6 +90,13 @@ export function grade(test: Case, turns: Turn[], asked: number): { failures: str
   if (bad) failures.push(bad);
   if (expect.hinglish && replyLanguage(last.reply) !== "Hinglish") failures.push("did not reply in Hinglish");
 
+  if (expect.browses) {
+    if (chosen.length) failures.push("put something in the cart when they were only looking");
+    if (!last.tools.some((tool) => ["search_restaurants", "get_menu"].includes(tool.name))) failures.push("answered without looking it up");
+    if (!expect.browses.test(last.reply)) failures.push(`the reply does not say ${expect.browses}`);
+    return { failures, violations };
+  }
+
   if (expect.asks_clarifying_question) {
     if (!last.reply.includes("?")) failures.push("did not ask a question");
     if (chosen.length) failures.push("picked a dish instead of asking");

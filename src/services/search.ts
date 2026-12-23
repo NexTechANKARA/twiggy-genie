@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { Course } from "@/lib/course";
 import { avoidedAllergens } from "./cart";
+import { differentDishes, plainName } from "./dish-list";
 import { blockFor, etaMinutes, normalizeAllergens, untaggedAllergens, type VegType } from "./rules";
 import type { User } from "./users";
 
@@ -43,7 +44,6 @@ type Row = {
 const DISHES_PER_RESTAURANT = 3;
 const MAX_ALTERNATIVES = 3;
 const ASKED_FOR = 3; // how many of the filter steps describe the request: words, cuisine, course
-const plainName = (row: Row) => row.name.replace(/ \(.*\)$/, "");
 const words = (text: string) =>
   text
     .toLowerCase()
@@ -142,7 +142,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
   const sameCourse = allowed.filter((row) => row.course === (filters.course ?? "main"));
   const alternatives = (sameCourse.length ? sameCourse : allowed)
     .sort((a, b) => shared(b) - shared(a) || byRating(a, b))
-    .filter((row, i, all) => all.findIndex((other) => plainName(other) === plainName(row)) === i)
+    .filter((row, i, all) => all.findIndex((other) => plainName(other.name) === plainName(row.name)) === i)
     .slice(0, MAX_ALTERNATIVES);
 
   const describe = (row: Row) => ({
@@ -161,6 +161,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
   return {
     city: user.city,
     total_dishes: matches.length,
+    different_dishes: differentDishes(matches),
     restaurants: [...groups.values()].slice(0, filters.limit ?? 5).map((dishes) => ({
       restaurant_id: dishes[0].restaurant_id,
       name: dishes[0].restaurant,

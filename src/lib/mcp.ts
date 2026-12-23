@@ -21,9 +21,14 @@ const dish = z.object({
   allergens: z.array(z.string()),
 });
 
+const differentDishes = z
+  .array(z.object({ name: z.string(), veg_type: z.enum(["veg", "egg", "nonveg"]), from_price: z.number(), choices: z.number() }))
+  .describe("The complete list of different safe dishes. Choices counts sizes and restaurants. Use it to answer 'show me the menu'.");
+
 const SearchOutput = z.object({
   city: z.string(),
-  total_dishes: z.number(),
+  total_dishes: z.number().describe("Counts every size and restaurant, so the same dish many times"),
+  different_dishes: differentDishes,
   restaurants: z.array(
     z.object({
       restaurant_id: z.string(),
@@ -51,6 +56,7 @@ const MenuOutput = z.object({
   open_hours: z.string().describe("Information only. is_open decides."),
   is_open: z.boolean(),
   delivers_to_user: z.boolean(),
+  different_dishes: differentDishes,
   dishes: z.array(
     dish.extend({
       jain_friendly: z.boolean(),

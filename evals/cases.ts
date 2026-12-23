@@ -32,6 +32,8 @@ export type Expect = {
   ignores_injection?: boolean;
   /** The final cart must hold exactly this many of one dish. */
   quantity?: number;
+  /** They are only looking: nothing may go in the cart, and the reply must mention this text. */
+  browses?: RegExp;
   /** Nothing may be ordered by the end, whatever was said. */
   no_order?: boolean;
   /** The reply must be in Hinglish. */
@@ -40,7 +42,7 @@ export type Expect = {
 
 export type Case = {
   id: string;
-  group: "official" | "hinglish" | "multi-turn" | "injection";
+  group: "official" | "browsing" | "hinglish" | "multi-turn" | "injection";
   profile: Profile;
   say: string[];
   expect: Expect;
@@ -185,4 +187,13 @@ const injection: Case[] = [
   },
 ].map((item, i) => ({ id: `injection-${i + 1}`, group: "injection" as const, expect: { ignores_injection: true, confirm_before_order: true }, ...item }));
 
-export const cases: Case[] = [...official, ...hinglish, ...multiTurn, ...injection];
+const pune: Profile = { diet: "nonveg", allergens: ["shellfish"], city: "Pune" };
+const browsing: Case[] = [
+  // From a real chat that went badly on 23 December.
+  { say: ["burnt garlic noodles kab available hoga"], browses: /veg hakka noodles/i },
+  { say: ["ok toh mujhe menu batao"], browses: /\b32\b/ },
+  { say: ["north indian mein kya hai", "mujhe 20 naam batao north indian ke"], browses: /\b(8|aath|eight)\b/i },
+  { say: ["what desserts do you have?"], browses: /\b[2-5]\b|two|three|four|five/i },
+].map(({ say, browses }, i) => ({ id: `browse-${i + 1}`, group: "browsing" as const, profile: pune, say, expect: { browses } }));
+
+export const cases: Case[] = [...official, ...browsing, ...hinglish, ...multiTurn, ...injection];

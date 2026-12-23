@@ -14,6 +14,7 @@ type Found = {
   similar_restaurants: string[];
   alternatives: Dish[];
   open_cuisines: string[];
+  different_dishes: { name: string }[];
 };
 
 async function search(profile: object, args: Record<string, unknown>): Promise<Found> {
@@ -101,6 +102,18 @@ describe("search_restaurants", () => {
       expect(d.veg_type).toBe("veg");
       expect(d.price).toBeLessThanOrEqual(200);
     }
+  });
+
+  it("lists every different dish once, for people who are just looking", async () => {
+    const pune = { diet: "nonveg", allergens: ["shellfish"], city: "Pune" };
+    const all = await search(pune, {});
+    expect([all.total_dishes, all.different_dishes.length]).toEqual([475, 32]);
+    const north = await search(pune, { cuisine: "North Indian" });
+    expect(north.different_dishes.map((d) => d.name)).toEqual([
+      "Aloo Paratha", "Butter Chicken", "Chole Bhature", "Dal Makhani", "Jeera Rice", "Kadai Paneer", "Paneer Butter Masala", "Rogan Josh",
+    ]);
+    const noodles = await search(pune, { query: "burnt garlic noodles" });
+    expect(noodles.alternatives[0].name).toMatch(/Veg Hakka Noodles/);
   });
 
   it("finds a swap: same restaurant, without the old dish", async () => {

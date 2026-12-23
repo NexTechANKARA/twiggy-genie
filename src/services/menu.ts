@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { Course } from "@/lib/course";
 import { avoidedAllergens } from "./cart";
+import { differentDishes } from "./dish-list";
 import { RuleError } from "./errors";
 import { blockFor, etaMinutes, type VegType } from "./rules";
 import type { User } from "./users";
@@ -55,6 +56,7 @@ export async function getMenu(user: User, restaurantId: string, safeOnly = false
     open_hours: restaurant.open_hours as string,
     is_open: restaurant.is_open as boolean,
     delivers_to_user: delivers,
+    different_dishes: differentDishes(dishes.filter((dish) => dish.allowed)),
     dishes: safeOnly ? dishes.filter((dish) => dish.allowed) : dishes,
   };
 }

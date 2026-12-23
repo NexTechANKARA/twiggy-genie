@@ -89,6 +89,7 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
                 key={message.id}
                 message={message}
                 onYes={i === messages.length - 1 && !busy ? () => send("Yes, place the order") : undefined}
+                onPick={i === messages.length - 1 && !busy ? send : undefined}
               />
             ))}
             {status === "submitted" && <p className="text-muted">Genie is thinking…</p>}

@@ -3,7 +3,7 @@ const HINGLISH = new Set(
   (
     "haan haa nahi nahin mat kuch koi khana khaana khane chahiye chahie mangwa mangao mangwao karo kardo kar kya hai hain " +
     "mujhe mera meri mere hum bhai yaar aur ya ke ki ka ko se wala wali teekha tikha meetha halka sasta kam zyada jyada andar " +
-    "bina moongfali doodh anda jhinga theek thik accha acha jaldi abhi bhook bhookh lagi raha rahi dikhao batao ruko wahi"
+    "bina moongfali doodh anda jhinga theek thik accha acha jaldi abhi bhook bhookh lagi raha rahi dikhao batao batiye btao naam puri list aapke tumhare kab konsa kaunsa milega mil ruko wahi"
   ).split(" "),
 );
 
