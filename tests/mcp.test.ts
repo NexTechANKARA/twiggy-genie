@@ -88,6 +88,9 @@ describe("search_restaurants", () => {
     const pune = await search({ diet: "veg", city: "Pune" }, { query: "paneer biryani" });
     expect(pune.total_dishes).toBe(0);
     expect(pune.alternatives[0].name).toMatch(/Paneer/); // the closest thing Pune has
+    const dessert = await search({ diet: "veg", city: "Mumbai" }, { course: "dessert", max_price: 150 });
+    expect(dessert.no_match_reason).toMatch(/at any price/); // Mumbai has no dessert at all, so more money won't help
+    expect(dessert.alternatives.length).toBeGreaterThan(0);
     const soy = await search({ diet: "veg", allergens: ["soy"], city: "Mumbai" }, { cuisine: "Chinese", max_price: 200 });
     expect(soy.alternatives.length).toBeGreaterThan(0);
     for (const d of soy.alternatives) {

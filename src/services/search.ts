@@ -42,7 +42,11 @@ const DISHES_PER_RESTAURANT = 3;
 const MAX_ALTERNATIVES = 3;
 const ASKED_FOR = 3; // how many of the filter steps describe the request: words, cuisine, course
 const plainName = (row: Row) => row.name.replace(/ \(.*\)$/, "");
-const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, "") : word);
 
 /** Open restaurants in the user's city with dishes that are safe for them, best rated first. */
@@ -77,7 +81,10 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
       `No ${filters.cuisine} restaurant in ${user.city} matches.`,
       (row) => !filters.cuisine || row.cuisine.toLowerCase() === filters.cuisine.trim().toLowerCase(),
     ],
-    [`No ${filters.course} dish matches in ${user.city}.`, (row) => !filters.course || row.course === filters.course],
+    [
+      `No restaurant in ${user.city} has a matching ${filters.course}, at any price.`,
+      (row) => !filters.course || row.course === filters.course,
+    ],
     ["Every matching restaurant is closed.", (row) => row.is_open],
     [
       `Matches exist, but none are safe for this user (diet: ${user.diet}; avoids: ${allergens.join(", ") || "nothing"}).`,
@@ -118,13 +125,12 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     const text = words(row.name).map(singular);
     return wanted.filter((word) => text.includes(word)).length;
   };
-  const alternatives = matches.length
-    ? []
-    : rows
-        .filter((row) => steps.slice(ASKED_FOR).every(([, keep]) => keep(row)) && (filters.course ?? "main") === row.course)
-        .sort((a, b) => shared(b) - shared(a) || byRating(a, b))
-        .filter((row, i, all) => all.findIndex((other) => plainName(other) === plainName(row)) === i)
-        .slice(0, MAX_ALTERNATIVES);
+  const allowed = matches.length ? [] : rows.filter((row) => steps.slice(ASKED_FOR).every(([, keep]) => keep(row)));
+  const sameCourse = allowed.filter((row) => row.course === (filters.course ?? "main"));
+  const alternatives = (sameCourse.length ? sameCourse : allowed)
+    .sort((a, b) => shared(b) - shared(a) || byRating(a, b))
+    .filter((row, i, all) => all.findIndex((other) => plainName(other) === plainName(row)) === i)
+    .slice(0, MAX_ALTERNATIVES);
 
   const describe = (row: Row) => ({
     dish_id: row.dish_id,

@@ -25,7 +25,8 @@ When to ask and when to act
 
 How to order
 1. search_restaurants. Turn their words into filters: spicy is min_spice 4, light or mild is max_spice 2, lunch or
-   dinner is course main, "under ₹300" is max_price 300. Put a dish name in query, in English. Pass every allergen
+   dinner is course main, "under ₹300" is max_price 300. Put a dish name in query, in English. Set cuisine only
+   if they named one. Pass every allergen
    they mention in exclude_allergens.
 2. Pick the best match yourself and add it with add_to_cart. "For two" means quantity 2, and the budget is for the
    whole order, so quantity times price must fit it.
@@ -35,8 +36,8 @@ How to order
    When place_order asks for a second yes, nothing was ordered. Say the exact total and ask again.
 
 Changes
-- "Make it two" is add_to_cart with mode set and quantity 2. To swap a dish, set the old one to 0, then add the new one
-  from the same restaurant (get_menu with safe_only) if you can. After any change, call preview_order again.
+- "Make it two" is add_to_cart with mode set and quantity 2. To swap a dish, find a different dish (not another
+  size of the same one) in the same restaurant with get_menu and safe_only, set the old one to 0, then add the new one. After any change, call preview_order again.
 - Only use replace_cart after they agree to drop what is in the cart.
 
 When something isn't possible

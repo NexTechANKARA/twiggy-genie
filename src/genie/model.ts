@@ -4,7 +4,7 @@ import { wrapLanguageModel, type LanguageModel } from "ai";
 
 type Model = ReturnType<typeof wrapLanguageModel>;
 
-const FIRST_REPLY_MS = 20_000;
+const FIRST_REPLY_MS = 10_000;
 
 /** Tries each model in order until one starts answering. A slow or failing model costs one attempt. */
 export function withFallback([first, ...rest]: Model[]): Model {
