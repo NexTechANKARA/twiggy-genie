@@ -87,7 +87,7 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     ],
     ["Every matching restaurant is closed.", (row) => row.is_open],
     [
-      `Matches exist, but none are safe for this user (diet: ${user.diet}; avoids: ${allergens.join(", ") || "nothing"}).`,
+      `None of the matching dishes are safe (diet: ${user.diet}; avoids: ${allergens.join(", ") || "nothing"}).`,
       (row) => !blockFor(row, user.diet, allergens),
     ],
     ["No vegetarian dish matches.", (row) => !filters.veg_only || row.veg_type === "veg"],
@@ -158,17 +158,18 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     no_match_reason,
     alternatives: alternatives.map((row) => ({ ...describe(row), restaurant: row.restaurant })),
     similar_restaurants: matches.length ? [] : similarNames(rows, wanted),
+    open_cuisines: matches.length ? [] : [...new Set(rows.filter((row) => row.is_open).map((row) => row.cuisine))].sort(),
     warning: unknown.length
       ? `Dishes have no tag for: ${unknown.join(", ")}. We only checked dish names, so confirm with the restaurant.`
       : null,
   };
 }
 
-/** For "Spice House 7", which does not exist: names sharing a word. A shared number counts double. */
+/** For "Spice House 7", which does not exist: open restaurants with names sharing a word. A shared number counts double. */
 function similarNames(rows: Row[], wanted: string[]): string[] {
   const score = (name: string) =>
     words(name).reduce((sum, word) => sum + (wanted.includes(singular(word)) ? (/^\d+$/.test(word) ? 2 : 1) : 0), 0);
-  return [...new Set(rows.map((row) => row.restaurant))]
+  return [...new Set(rows.filter((row) => row.is_open).map((row) => row.restaurant))]
     .filter((name) => score(name) > 0)
     .sort((a, b) => score(b) - score(a))
     .slice(0, 3);

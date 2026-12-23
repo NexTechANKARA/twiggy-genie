@@ -13,6 +13,7 @@ type Found = {
   no_match_reason: string | null;
   similar_restaurants: string[];
   alternatives: Dish[];
+  open_cuisines: string[];
 };
 
 async function search(profile: object, args: Record<string, unknown>): Promise<Found> {
@@ -75,13 +76,15 @@ describe("search_restaurants", () => {
   it("intent 3: says prawn curry is unsafe instead of returning it", async () => {
     const found = await search({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" });
     expect(found.total_dishes).toBe(0);
-    expect(found.no_match_reason).toMatch(/none are safe/);
+    expect(found.no_match_reason).toMatch(/None of the matching dishes are safe/);
   });
 
   it("intent 6: 'Spice House 7' does not exist, so it suggests real names", async () => {
     const found = await search({ diet: "nonveg", city: "Bengaluru" }, { query: "Spice House 7" });
     expect(found.total_dishes).toBe(0);
     expect(found.similar_restaurants[0]).toBe("Dosa Junction 7");
+    expect(found.similar_restaurants).not.toContain("Spice Junction 13"); // closed
+    expect(found.open_cuisines).toEqual(["Chinese", "Desserts", "North Indian", "South Indian", "Street Food"]);
   });
 
   it("offers real, safe alternatives when nothing matches", async () => {

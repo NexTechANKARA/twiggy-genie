@@ -18,7 +18,10 @@ export const SearchInput = z.object({
     .string()
     .max(40)
     .optional()
-    .describe("South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or Desserts"),
+    .describe(
+      "Only when the user names one: South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or " +
+        "Desserts. Words like Jain, veg or light are not cuisines, so leave this out for them.",
+    ),
   course: z.enum(COURSES).optional().describe("Use 'main' for lunch or dinner"),
   veg_only: z.boolean().optional(),
   max_price: z.number().positive().optional().describe("Highest price of one dish, in rupees"),

@@ -37,7 +37,8 @@ const SearchOutput = z.object({
   alternatives: z
     .array(dish.extend({ eta_minutes: z.number(), restaurant: z.string() }))
     .describe("When nothing matched: real, safe dishes to suggest instead. Ask before adding one."),
-  similar_restaurants: z.array(z.string()).describe("Close names, when the one asked for does not exist"),
+  similar_restaurants: z.array(z.string()).describe("Open restaurants with close names, when the one asked for does not exist"),
+  open_cuisines: z.array(z.string()).describe("When nothing matched: the only cuisines open in this city now"),
   warning: z.string().nullable(),
 });
 
