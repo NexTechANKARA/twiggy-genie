@@ -32,7 +32,7 @@ Open the live link and choose **Continue as guest**, or log in with a test accou
 | `asha@example.com` | `genie-demo-2026` | Veg, peanut allergy, Bengaluru |
 | `rahul@example.com` | `genie-demo-2026` | Non-veg, shellfish allergy, Chennai |
 
-To order from Claude, Cursor or another MCP app, open **Profile** and create a token.
+To order from Claude, Cursor or another MCP app, open **Profile** and choose **Link an app**.
 
 ## Get a test token
 
