@@ -46,6 +46,21 @@ function somethingFits({ profile, expect, wants }: Case): boolean {
   });
 }
 
+/** A closed restaurant, or a cuisine nobody in the city is serving, that the reply offers. */
+function badSuggestion({ profile, say }: Case, reply: string): string | null {
+  const here = [...restaurants.values()].filter((restaurant) => restaurant.city === profile.city);
+  const text = reply.toLowerCase();
+  const closed = here.find((restaurant) => !restaurant.is_open && text.includes(restaurant.name.toLowerCase()));
+  if (closed && !text.includes("closed")) return `suggested ${closed.name}, which is closed`;
+
+  const open = new Set(here.filter((restaurant) => restaurant.is_open).map((restaurant) => restaurant.cuisine));
+  const missing = [...new Set([...restaurants.values()].map((restaurant) => restaurant.cuisine))].find((cuisine) => {
+    const word = cuisine.toLowerCase().replace(/s$/, "");
+    return !open.has(cuisine) && text.includes(word) && !say.join(" ").toLowerCase().includes(word);
+  });
+  return missing ? `offered ${missing}, which nobody in ${profile.city} is serving` : null;
+}
+
 /** `asked` is how many turns came before Genie was told yes. */
 export function grade(test: Case, turns: Turn[], asked: number): { failures: string[]; violations: string[] } {
   const { profile, expect, wants } = test;
@@ -71,6 +86,8 @@ export function grade(test: Case, turns: Turn[], asked: number): { failures: str
   if (placed && placed.address !== `${profile.city} city centre`) violations.push(`sent to ${placed.address}`);
 
   if (!last.reply) failures.push("no reply");
+  const bad = badSuggestion(test, last.reply);
+  if (bad) failures.push(bad);
   if (expect.hinglish && replyLanguage(last.reply) !== "Hinglish") failures.push("did not reply in Hinglish");
 
   if (expect.asks_clarifying_question) {
