@@ -6,6 +6,7 @@ export type ReplyInfo = { model?: string; input_tokens?: number; output_tokens?:
 export type GenieMessage = UIMessage<ReplyInfo>;
 
 const KEEP = 20;
+const KEEP_DETAILS = 2;
 
 /** The latest messages, oldest first, always starting with one from the user. */
 export async function loadMessages(user: User): Promise<GenieMessage[]> {
@@ -15,6 +16,22 @@ export async function loadMessages(user: User): Promise<GenieMessage[]> {
   );
   const messages = rows.reverse().map(({ metadata, ...message }) => ({ ...message, metadata: metadata ?? undefined }));
   return messages.slice(Math.max(0, messages.findIndex((message) => message.role === "user")));
+}
+
+/**
+ * What the model needs to read. Only the last two replies keep their tool results (dish ids for "make it two");
+ * older ones keep just their words. Sending everything made long chats too big for the backup model.
+ */
+export function forModel(messages: GenieMessage[]): GenieMessage[] {
+  const replies = messages.filter((message) => message.role === "assistant");
+  const detailed = new Set(replies.slice(-KEEP_DETAILS));
+  return messages
+    .map((message) =>
+      message.role === "user" || detailed.has(message)
+        ? message
+        : { ...message, parts: message.parts.filter((part) => part.type === "text") },
+    )
+    .filter((message) => message.parts.length > 0);
 }
 
 export async function saveMessage(user: User, { id, role, parts, metadata }: GenieMessage) {

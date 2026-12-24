@@ -9,7 +9,7 @@ import {
 import { z } from "zod";
 import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
-import { clearMessages, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
+import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
 import { genieModel } from "@/genie/model";
 import { connectTools } from "@/genie/tools";
@@ -20,6 +20,9 @@ import { avoidAllergens, avoidedAllergens } from "@/services/cart";
 import { pastOrders } from "@/services/orders";
 
 export const maxDuration = 120;
+
+// The SDK logs a harmless warning on every replayed tool call, which hides real problems.
+globalThis.AI_SDK_LOG_WARNINGS = false;
 
 const MAX_STEPS = 8;
 const Input = z.object({ text: z.string().trim().min(1).max(1000) });
@@ -73,7 +76,7 @@ export async function POST(request: Request) {
   const result = streamText({
     model,
     instructions: instructionsFor({ ...user, allergens }, orders, input.data.text, removed),
-    messages: await convertToModelMessages([...history, message], { tools, ignoreIncompleteToolCalls: true }),
+    messages: await convertToModelMessages([...forModel(history), message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.
     prepareStep: ({ stepNumber }) =>

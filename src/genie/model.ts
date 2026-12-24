@@ -31,11 +31,17 @@ export function withFallback([first, ...rest]: Model[]): Model {
   });
 }
 
-/** Gemini first, Groq as the backup. Null when no key is set. */
+/**
+ * Gemini first. Its older sibling has its own free limit, so it is the first backup. Groq is the last one: another
+ * company, but only 8,000 tokens a minute and 100 requests a day. Null when no key is set.
+ */
 export function genieModel(): LanguageModel | null {
   const { GEMINI_API_KEY, GROQ_API_KEY } = process.env;
   const models: Model[] = [];
-  if (GEMINI_API_KEY) models.push(createGoogle({ apiKey: GEMINI_API_KEY })("gemini-3.5-flash-lite"));
+  if (GEMINI_API_KEY) {
+    const google = createGoogle({ apiKey: GEMINI_API_KEY });
+    models.push(google("gemini-3.5-flash-lite"), google("gemini-3.1-flash-lite"));
+  }
   if (GROQ_API_KEY) models.push(createGroq({ apiKey: GROQ_API_KEY })("openai/gpt-oss-120b"));
   return models.length ? withFallback(models) : null;
 }

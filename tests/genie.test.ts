@@ -3,6 +3,7 @@ import { simulateReadableStream } from "ai";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { mentionedAllergies } from "@/genie/allergies";
+import { forModel, type GenieMessage } from "@/genie/history";
 import { isClearYes } from "@/genie/confirm";
 import { replyLanguage } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
@@ -165,6 +166,18 @@ describe("ordering in the chat", () => {
     expect(messages).toHaveLength(2);
     expect(reply.metadata).toMatchObject({ input_tokens: 20, output_tokens: 10 });
   });
+});
+
+it("sends old replies without their tool results, and the last two in full", () => {
+  const tool = { type: "dynamic-tool", toolName: "view_cart", toolCallId: "1", state: "output-available", input: {}, output: {} } as const;
+  const chatOf = (n: number): GenieMessage[] =>
+    Array.from({ length: n }, (_, i) => [
+      { id: `u${i}`, role: "user" as const, parts: [{ type: "text" as const, text: "hi" }] },
+      { id: `a${i}`, role: "assistant" as const, parts: [tool, { type: "text" as const, text: "ok" }] },
+    ]).flat();
+  const sent = forModel(chatOf(4));
+  expect(sent).toHaveLength(8);
+  expect(sent.filter((m) => m.parts.some((p) => p.type === "dynamic-tool")).map((m) => m.id)).toEqual(["a2", "a3"]);
 });
 
 describe("the chat route", () => {

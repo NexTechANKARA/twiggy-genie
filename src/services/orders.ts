@@ -7,7 +7,7 @@ import type { User } from "./users";
 
 const CONFIRMATION_MINUTES = 10;
 /** Orders above this need a second yes. Exactly this amount does not. */
-export const HIGH_VALUE = 2000;
+const HIGH_VALUE = 2000;
 
 const newId = (prefix: string) => `${prefix}_${randomBytes(12).toString("base64url")}`;
 

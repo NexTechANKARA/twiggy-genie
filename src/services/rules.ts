@@ -40,7 +40,7 @@ export const ALLERGEN_WORDS: Record<string, string[]> = {
 const isTagged = (allergen: string) => Object.hasOwn(ALLERGEN_WORDS, allergen);
 
 /** "Peanuts" -> "peanut". A word we don't know is kept, so it can still block by dish name. */
-export function normalizeAllergen(input: string): string {
+function normalizeAllergen(input: string): string {
   const word = input.trim().toLowerCase().replace(/[_-]+/g, " ");
   for (const [tag, words] of Object.entries(ALLERGEN_WORDS)) {
     if (word === tag.replace("_", " ") || words.includes(word)) return tag;

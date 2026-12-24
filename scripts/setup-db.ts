@@ -47,6 +47,9 @@ async function main() {
         [...demo, await hashPassword(DEMO_PASSWORD)],
       );
     }
+    // Old rows nobody needs any more.
+    await client.query("delete from rate_limits where window_start < now() - interval '2 days'");
+    await client.query("delete from api_tokens where expires_at < now()");
     await client.query("commit");
 
     const { rows } = await client.query(
