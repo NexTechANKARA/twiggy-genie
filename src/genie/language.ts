@@ -17,6 +17,9 @@ export const isQuestion = (text: string) =>
 /** "With a dessert" adds to the order. "Dessert" alone is a new request, and shouldn't bring the old cart back up. */
 export const isAddition = (text: string) => /\b(with|add|also|too|plus|along|extra|another|aur|bhi|saath)\b/i.test(text);
 
+/** "Something milder instead" changes the order, so it stays with the same restaurant. */
+export const isChange = (text: string) => /\b(swap|replace|exchange|change|instead|badal|badlo|jagah|remove|hata|hatao)\b/i.test(text);
+
 /**
  * The words being swapped out: "swap the paneer for something milder" gives ["paneer"] when paneer is in the cart.
  * "Swap the biryani for egg biryani" gives none, because they still want biryani.

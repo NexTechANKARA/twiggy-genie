@@ -12,7 +12,7 @@ import { justCall } from "@/genie/code-step";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
-import { isAddition, isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
+import { isAddition, isChange, isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import { genieModel, USE_A_TOOL } from "@/genie/model";
 import { endWith, placedAt, placedText } from "@/genie/placed";
 import { connectTools } from "@/genie/tools";
@@ -73,8 +73,10 @@ export async function POST(request: Request) {
   const confirmed = pending && !removed.length && isClearYes(input.data.text) ? pending : null;
   const cart = await getCart(user);
   const swapped = swappedOut(input.data.text, cart.items.map((item) => item.name));
+  const text = input.data.text;
+  const newRequest = cart.items.length > 0 && !confirmed && !isAddition(text) && !isChange(text) && !isQuestion(text);
   const [{ tools, close }, orders, allergens, cuisines] = await Promise.all([
-    connectTools(token, confirmed, swapped),
+    connectTools(token, confirmed, { swapped, newRequest }),
     pastOrders(user),
     avoidedAllergens(db, user),
     openCuisines(user.city),
@@ -97,7 +99,9 @@ export async function POST(request: Request) {
         const found = (last?.output as { structuredContent?: { total_choices?: number } })?.structuredContent?.total_choices;
         if (removed.length || isQuestion(input.data.text)) return undefined;
         // The model sometimes said "I picked this, shall I order?" without adding it, so a yes ordered nothing.
-        if (last?.toolName === "search_restaurants" && found) return { providerOptions: USE_A_TOOL };
+        if (last?.toolName === "search_restaurants" && found) {
+          return { providerOptions: USE_A_TOOL, activeTools: ["add_to_cart"] };
+        }
         // Nothing to add ("with a dessert"): show the ticket for what they have, so a yes to that counts.
         const nothingToAdd = last?.toolName === "get_menu" || (last?.toolName === "search_restaurants" && found === 0);
         return nothingToAdd && cart.items.length && isAddition(input.data.text) ? { model: justCall("preview_order") } : undefined;

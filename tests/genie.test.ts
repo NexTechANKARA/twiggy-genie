@@ -235,8 +235,13 @@ describe("the chat route", () => {
   it("doesn't bring the old cart back up when they ask for something new", async () => {
     const user = await signIn(nonveg);
     await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
-    const { reply } = await say(user.token, "sushi", [{ tool: "search_restaurants", input: { query: "sushi" } }, "No sushi here."]);
+    const { reply, tools } = await say(user.token, "sushi", [{ tool: "search_restaurants", input: { query: "sushi" } }, "No sushi here."]);
     expect(JSON.stringify(reply)).not.toContain("cnf_");
+    expect(tools).not.toContain("get_menu");
+    // The dosa place sells no biryani. Limiting the search to it would find nothing, so that limit is dropped.
+    const biryani: Step = { tool: "search_restaurants", input: { query: "biryani", restaurant_id: "R001" } };
+    expect(JSON.stringify((await say(user.token, "biryani", [biryani, "Found some."])).reply)).not.toContain('"total_choices":0');
+    expect(JSON.stringify((await say(user.token, "with a biryani", [biryani, "None."])).reply)).toContain('"total_choices":0');
   });
 
   it("empties the cart for a new chat, but remembers allergies", async () => {

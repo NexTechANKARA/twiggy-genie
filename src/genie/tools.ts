@@ -7,7 +7,11 @@ import { handleMcp } from "@/lib/mcp-handler";
  * Requests go through the real MCP protocol and token check. They skip the network because the
  * server runs in the same app.
  */
-export async function connectTools(token: string, confirmationId: string | null, swapped: string[] = []) {
+export async function connectTools(
+  token: string,
+  confirmationId: string | null,
+  { swapped = [], newRequest = false }: { swapped?: string[]; newRequest?: boolean } = {},
+) {
   const client = await createMCPClient({
     transport: {
       type: "http",
@@ -18,13 +22,18 @@ export async function connectTools(token: string, confirmationId: string | null,
   });
   const { place_order, ...tools } = (await client.tools()) as ToolSet;
 
-  // The model often forgets this, and then swaps a dish for another one like it.
-  if (swapped.length) {
+  // Two things the model kept getting wrong, whatever the instructions said:
+  // a swap must leave out the old dish, and a new request must not search only the old cart's restaurant.
+  if (newRequest) delete tools.get_menu;
+  if (swapped.length || newRequest) {
     const search = tools.search_restaurants;
     tools.search_restaurants = {
       ...search,
       execute: (input: object, options: Parameters<NonNullable<typeof search.execute>>[1]) =>
-        search.execute!({ ...input, exclude_words: swapped.slice(0, 5) }, options),
+        search.execute!(
+          { ...input, ...(newRequest && { restaurant_id: undefined }), ...(swapped.length && { exclude_words: swapped.slice(0, 5) }) },
+          options,
+        ),
     } as ToolSet[string];
   }
 
