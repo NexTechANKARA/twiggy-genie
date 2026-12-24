@@ -226,6 +226,18 @@ describe("the chat route", () => {
     expect(JSON.stringify(messages.at(-1))).toContain("ord_");
   });
 
+  it("writes the confirmation itself, so a model can't garble it", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
+    fake.model = scripted([place, "... ... Oops ..."]);
+    const sent = await (await chat(request(user.token, "haan kar do"))).text();
+    const { messages } = await (await readChat(request(user.token))).json();
+    for (const text of [sent, JSON.stringify(messages.at(-1))]) {
+      expect(text).toContain("Order ho gaya!");
+      expect(text).not.toContain("Oops");
+    }
+  });
+
   it("switches to the backup model when the first one fails", async () => {
     const { withFallback } = await import("@/genie/model");
     const broken = new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } });

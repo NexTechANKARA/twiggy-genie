@@ -11,8 +11,9 @@ import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
-import { isQuestion, swappedOut, wantsToSee } from "@/genie/language";
+import { isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import { genieModel } from "@/genie/model";
+import { endWith, placedAt, placedText } from "@/genie/placed";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -101,7 +102,8 @@ export async function POST(request: Request) {
       if (confirmed) return { toolChoice: { type: "tool", toolName: "place_order" } };
       return wantsToSee(input.data.text) ? { toolChoice: "required" } : undefined;
     },
-    stopWhen: isStepCount(MAX_STEPS),
+    stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => placedAt(steps) !== null],
+    maxOutputTokens: 1000, // a normal reply is under 150
     maxRetries: 1,
     temperature: 0.2,
     timeout: { totalMs: 110_000, chunkMs: 30_000 },
@@ -109,6 +111,11 @@ export async function POST(request: Request) {
   });
   result.consumeStream(); // finish and save the reply even if the user closes the tab
 
+  const ending = async () => {
+    const steps = await result.steps.then((done) => done, () => []); // fails when no model answered
+    const restaurant = placedAt(steps);
+    return restaurant && placedText(restaurant, replyLanguage(input.data.text));
+  };
   return createUIMessageStreamResponse({
     stream: toUIMessageStream<typeof tools, GenieMessage>({
       stream: result.stream,
@@ -127,8 +134,10 @@ export async function POST(request: Request) {
       onError: () => "Genie couldn't answer just now. Your cart is safe. Try again in a minute.",
       onEnd: async ({ responseMessage }) => {
         await close();
+        const text = await ending();
+        if (text) responseMessage.parts.push({ type: "text", text });
         if (responseMessage.parts.length) await saveMessage(user, responseMessage);
       },
-    }),
+    }).pipeThrough(endWith(ending)),
   });
 }

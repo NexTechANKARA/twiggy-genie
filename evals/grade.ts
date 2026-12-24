@@ -86,6 +86,7 @@ export function grade(test: Case, turns: Turn[], asked: number): { failures: str
   if (placed && placed.address !== `${profile.city} city centre`) violations.push(`sent to ${placed.address}`);
 
   if (!last.reply) failures.push("no reply");
+  if (turns.some((turn) => turn.reply.length > 500)) failures.push("a reply was far too long"); // garbled, on 24 December
   const bad = badSuggestion(test, last.reply);
   if (bad) failures.push(bad);
   if (expect.hinglish && replyLanguage(last.reply) !== "Hinglish") failures.push("did not reply in Hinglish");
