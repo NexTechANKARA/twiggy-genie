@@ -56,7 +56,7 @@ sequenceDiagram
 | Unsafe dish | Diet and allergens are checked when adding, previewing and ordering | `assertCanOrder` in `services/cart.ts` |
 | Allergy mentioned mid-chat | Code finds it before the AI runs, saves it, and takes unsafe dishes out of the cart | `genie/allergies.ts` |
 | Ordering without a yes | `place_order` is not among the AI's tools until the user clearly says yes to the ticket just shown | `genie/confirm.ts` |
-| AI picks another confirmation id | Genie overwrites it with the id the user saw | `genie/tools.ts` |
+| AI picks another confirmation id | The AI is not involved: after a yes, code calls `place_order` with the id the user saw | `genie/tools.ts` |
 | Fake, old or reused id | The id is random, tied to one user and one exact cart, lasts 10 minutes and works once | `services/orders.ts` |
 | Double click | One SQL `update … where used_at is null` lets only one call through; the database also allows one order per id | `services/orders.ts` |
 | Large order | Above ₹2,000 the first yes orders nothing and returns a new id for a second yes | `services/orders.ts` |
@@ -118,7 +118,7 @@ website gets each change pushed over server-sent events.
 ## AI models
 
 Gemini 3.5 Flash-Lite answers. If it fails or takes over 10 seconds to start, Gemini 3.1 Flash-Lite is tried, then
-gpt-oss-120b on Groq. All three are on free tiers. To keep requests small, only the last two replies are sent with their
+gpt-oss-120b and gpt-oss-20b on Groq. All four are on free tiers, each with its own daily limit. To keep requests small, only the last two replies are sent with their
 tool results; older ones are sent as plain text.
 
 ## Evals

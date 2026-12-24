@@ -13,7 +13,7 @@ import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
 import { isAddition, isChange, isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
-import { genieModel, USE_A_TOOL } from "@/genie/model";
+import { genieModel, USE_A_TOOL, whyItFailed } from "@/genie/model";
 import { endWith, placedAt, placedText } from "@/genie/placed";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
           : part.type === "finish-step"
             ? { model: part.response.modelId }
             : undefined,
-      onError: () => "Genie couldn't answer just now. Your cart is safe. Try again in a minute.",
+      onError: whyItFailed,
       onEnd: async ({ responseMessage }) => {
         await close();
         const text = await ending();

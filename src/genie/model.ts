@@ -1,6 +1,6 @@
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
-import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
+import { APICallError, RetryError, wrapLanguageModel, type LanguageModel } from "ai";
 
 type Model = ReturnType<typeof wrapLanguageModel>;
 type Stream = Awaited<ReturnType<Model["doStream"]>>["stream"];
@@ -66,9 +66,17 @@ export function withFallback([first, ...rest]: Model[]): Model {
   });
 }
 
+/** What to tell the user. Running out of the free limit is not the same as a glitch, and trying again won't help. */
+export function whyItFailed(error: unknown): string {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  return APICallError.isInstance(cause) && cause.statusCode === 429
+    ? "Genie has used up its free AI limit for now. Your cart is safe. Please try again later."
+    : "Genie couldn't answer just now. Your cart is safe.";
+}
+
 /**
- * Gemini first. Its older sibling has its own free limit, so it is the first backup. Groq is the last one: another
- * company, but only 8,000 tokens a minute and 100 requests a day. Null when no key is set.
+ * Gemini first. Its older sibling has its own free limit, so it is the first backup. Two Groq models
+ * come last: another company, but only 8,000 tokens a minute and 200,000 a day each. Null when no key is set.
  */
 export function genieModel(): LanguageModel | null {
   const { GEMINI_API_KEY, GROQ_API_KEY } = process.env;
@@ -77,6 +85,9 @@ export function genieModel(): LanguageModel | null {
     const google = createGoogle({ apiKey: GEMINI_API_KEY });
     models.push(obeys(google("gemini-3.5-flash-lite")), obeys(google("gemini-3.1-flash-lite")));
   }
-  if (GROQ_API_KEY) models.push(createGroq({ apiKey: GROQ_API_KEY })("openai/gpt-oss-120b"));
+  if (GROQ_API_KEY) {
+    const groq = createGroq({ apiKey: GROQ_API_KEY });
+    models.push(groq("openai/gpt-oss-120b"), groq("openai/gpt-oss-20b"));
+  }
   return models.length ? withFallback(models) : null;
 }
