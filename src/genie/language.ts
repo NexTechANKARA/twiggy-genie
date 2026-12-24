@@ -7,6 +7,9 @@ const HINGLISH = new Set(
   ).split(" "),
 );
 
+/** "Menu batao", "show me the list": they want to see something, so Genie must look it up and not answer from memory. */
+export const wantsToSee = (text: string) => /\b(menu|list|naam|names|options|batao|dikhao|show)\b/i.test(text);
+
 export function replyLanguage(text: string): "English" | "Hindi" | "Hinglish" {
   if (/\p{Script=Devanagari}/u.test(text)) return "Hindi";
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];

@@ -13,6 +13,7 @@ export type SearchFilters = {
   exclude_words?: string[];
   course?: Course;
   veg_only?: boolean;
+  jain_only?: boolean;
   max_price?: number;
   min_rating?: number;
   max_eta_minutes?: number;
@@ -68,6 +69,7 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
   const allergens = [
     ...new Set([...(await avoidedAllergens(db, user)), ...normalizeAllergens(filters.exclude_allergens ?? [])]),
   ];
+  const diet = filters.jain_only ? "jain" : user.diet; // the strictest diet, so it can only narrow
   const wanted = words(filters.query ?? "").map(singular);
   const eta = (row: Row) => etaMinutes(row.prep_minutes, row, user);
 
@@ -100,11 +102,11 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
         const found = allergens.filter((allergen) =>
           blocked.some((row) => blockFor(row, "nonveg", [allergen])?.code === "ALLERGEN_BLOCKED"),
         );
-        const diet = blocked.some((row) => blockFor(row, user.diet, [])) && `isn't allowed on a ${user.diet} diet`;
+        const notAllowed = blocked.some((row) => blockFor(row, diet, [])) && `isn't allowed on a ${diet} diet`;
         const contains = found.length > 0 && `contains ${found.join(" or ").replaceAll("_", " ")}`;
-        return `Every matching dish ${[contains, diet].filter(Boolean).join(" or ")}.`;
+        return `Every matching dish ${[contains, notAllowed].filter(Boolean).join(" or ")}.`;
       },
-      (row) => !blockFor(row, user.diet, allergens),
+      (row) => !blockFor(row, diet, allergens),
     ],
     ["No vegetarian dish matches.", (row) => !filters.veg_only || row.veg_type === "veg"],
     [

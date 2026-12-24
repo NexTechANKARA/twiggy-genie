@@ -5,7 +5,7 @@ import { GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { mentionedAllergies } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
 import { isClearYes } from "@/genie/confirm";
-import { replyLanguage } from "@/genie/language";
+import { replyLanguage, wantsToSee } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
 import { signIn } from "./helpers";
@@ -91,6 +91,12 @@ it.each([
   ["what do you have", "English"],
   ["कुछ तीखा खाना है", "Hindi"],
 ])("answers %j in %s", (text, language) => expect(replyLanguage(text)).toBe(language));
+
+it.each([
+  ["mujhe 20 naam batao", true],
+  ["show me the menu", true],
+  ["chicken biryani mangwa do", false],
+])("%j wants to see something: %s", (text, sees) => expect(wantsToSee(text)).toBe(sees));
 
 it.each([
   ["no peanuts please", ["peanut"]],

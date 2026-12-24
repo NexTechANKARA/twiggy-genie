@@ -30,6 +30,7 @@ export const SearchInput = z.object({
     .describe("Words the dish name must not have, such as the dish being swapped out"),
   course: z.enum(COURSES).optional().describe("Use 'main' for lunch or dinner"),
   veg_only: z.boolean().optional(),
+  jain_only: z.boolean().optional().describe("When they ask for Jain food, whatever their saved diet is"),
   max_price: z.number().positive().optional().describe("Highest price of one dish, in rupees"),
   min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
   max_eta_minutes: z.number().positive().optional(),

@@ -122,8 +122,16 @@ describe("search_restaurants", () => {
     expect(await count({ query: "kuch teekha" })).toBe(await count({ min_spice: 4 }));
     expect(await count({ query: "teekha", min_spice: 5 })).toBe(await count({ min_spice: 5 }));
     expect(await count({ query: "meetha" })).toBe(await count({ course: "dessert" }));
+    expect(await count({ query: "light jain lunch" })).toBe(await count({ jain_only: true, max_spice: 2, course: "main" }));
     expect(await count({ query: "jhinga curry" })).toBe(await count({ query: "prawn curry" }));
     expect(await count({ query: "meetha" })).toBeGreaterThan(0);
+  });
+
+  it("gives a non-veg user only Jain dishes when they ask for Jain food", async () => {
+    const user = { diet: "nonveg", city: "Mumbai" };
+    const asked = await search(user, { jain_only: true });
+    expect(asked.total_choices).toBe((await search({ diet: "jain", city: "Mumbai" }, {})).total_choices);
+    expect(asked.total_choices).toBeLessThan((await search(user, { veg_only: true })).total_choices);
   });
 
   it("finds a swap: same restaurant, without the old dish", async () => {

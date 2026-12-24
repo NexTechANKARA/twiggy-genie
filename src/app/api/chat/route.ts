@@ -11,6 +11,7 @@ import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
+import { wantsToSee } from "@/genie/language";
 import { genieModel } from "@/genie/model";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
@@ -82,8 +83,11 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages([...forModel(history), message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.
-    prepareStep: ({ stepNumber }) =>
-      confirmed && stepNumber === 0 ? { toolChoice: { type: "tool", toolName: "place_order" } } : undefined,
+    prepareStep: ({ stepNumber }) => {
+      if (stepNumber > 0) return undefined;
+      if (confirmed) return { toolChoice: { type: "tool", toolName: "place_order" } };
+      return wantsToSee(input.data.text) ? { toolChoice: "required" } : undefined;
+    },
     stopWhen: isStepCount(MAX_STEPS),
     maxRetries: 1,
     temperature: 0.2,
