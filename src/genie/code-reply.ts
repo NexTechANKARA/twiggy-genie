@@ -3,7 +3,8 @@ import { asksToOrder } from "./confirm";
 import type { replyLanguage } from "./language";
 
 type Step = { text: string; toolResults: { toolName: string; output: unknown }[] };
-type Result = { isError?: boolean; structuredContent?: { restaurant?: string; total_choices?: number }; content?: { text?: string }[] };
+type Found = { city: string; total_choices: number; sold_in: string[]; alternatives: { name: string; restaurant: string; price: number }[] };
+type Result = { isError?: boolean; structuredContent?: Partial<Found> & { restaurant?: string }; content?: { text?: string }[] };
 
 const say = (language: ReturnType<typeof replyLanguage>, English: string, Hinglish: string, Hindi: string) =>
   ({ English, Hinglish, Hindi })[language];
@@ -13,7 +14,7 @@ const say = (language: ReturnType<typeof replyLanguage>, English: string, Hingli
  * and another added "or would you like a Mutton Biryani instead?", which makes a plain yes unclear.
  * Null means the model should answer. `addingTo` is the cart's restaurant, when they asked to add something to the order.
  */
-export function codeReply(steps: Step[], language: ReturnType<typeof replyLanguage>, addingTo: string | null): string | null {
+export function codeReply(steps: Step[], language: ReturnType<typeof replyLanguage>, addingTo: string | null, asked: string): string | null {
   const last = steps.at(-1)?.toolResults.at(-1);
   const output = last?.output as Result | undefined;
 
@@ -37,6 +38,9 @@ export function codeReply(steps: Step[], language: ReturnType<typeof replyLangua
       `आपका ऑर्डर हो गया है, ${from} से आ रहा है। ऊपर के टिकट पर इसे ट्रैक करें।`,
     );
   }
+  const found = last?.toolName === "search_restaurants" ? output?.structuredContent : undefined;
+  if (found?.sold_in?.length && !addingTo) return notInThisCity(found as Found, asked, language);
+
   const results = steps.flatMap((step) => step.toolResults);
   const search = results.findLast(({ toolName }) => toolName === "search_restaurants")?.output as Result | undefined;
   const nothingFound = search?.structuredContent?.total_choices === 0 && !results.some(({ toolName }) => toolName === "add_to_cart");
@@ -49,6 +53,30 @@ export function codeReply(steps: Step[], language: ReturnType<typeof replyLangua
     );
   }
   return null;
+}
+
+/** "Dessert" in Mumbai: nobody there sells any, but Pune does. Models kept blaming one restaurant instead. */
+function notInThisCity({ city, sold_in, alternatives }: Found, asked: string, language: ReturnType<typeof replyLanguage>): string {
+  const words = asked.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const close = alternatives.find(({ name }) => words.some((word) => name.toLowerCase().includes(word)));
+  const cities = sold_in.join(", ");
+  const dish = close && `${close.name} (₹${close.price})`;
+  return [
+    say(
+      language,
+      `No restaurant in ${city} sells that. It's available in ${cities}. If you're in one of those cities, change your city in Profile.`,
+      `${city} mein ye kisi restaurant mein nahi milta. Ye ${cities} mein milta hai. Agar aap wahan ho, toh Profile mein city badal lo.`,
+      `${city} में यह किसी रेस्टोरेंट में नहीं मिलता। यह ${cities} में मिलता है। अगर आप वहाँ हैं, तो Profile में शहर बदल लें।`,
+    ),
+    close
+      ? say(
+          language,
+          `The closest here is ${dish} from ${close.restaurant}. Would you like that instead?`,
+          `Yahan sabse milta-julta ${close.restaurant} ka ${dish} hai. Kya wo chahiye?`,
+          `यहाँ सबसे मिलता-जुलता ${close.restaurant} का ${dish} है। क्या वह चाहिए?`,
+        )
+      : say(language, "What else would you like?", "Aur kya khana chahoge?", "और क्या खाना चाहेंगे?"),
+  ].join(" ");
 }
 
 /** Text to add when the model showed a ticket but forgot to ask for a yes. */

@@ -138,6 +138,15 @@ describe("search_restaurants", () => {
     expect(named.restaurants.map((r) => r.restaurant_id)).toEqual(["R081"]);
   });
 
+  it("doesn't mistake a restaurant's name for a dish", async () => {
+    const delhi = { diet: "nonveg", city: "Delhi" };
+    const names = async (query: string) => (await search(delhi, { query })).different_dishes.map((dish) => dish.name);
+    expect(await names("chicken biryani")).toEqual([]); // it used to find the Chicken Kathi Roll at "Biryani Express 93"
+    expect(await names("biryani")).toEqual([]);
+    expect(await names("Biryani Express")).toContain("Chicken Kathi Roll");
+    expect(await names("chicken roll Biryani Express 93")).toEqual(["Chicken Kathi Roll"]);
+  });
+
   it("gives a non-veg user only Jain dishes when they ask for Jain food", async () => {
     const user = { diet: "nonveg", city: "Mumbai" };
     const asked = await search(user, { jain_only: true });

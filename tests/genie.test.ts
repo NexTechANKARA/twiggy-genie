@@ -223,7 +223,7 @@ describe("the chat route", () => {
 
   it("makes the model add a dish after a search, unless they only asked a question", async () => {
     const user = await signIn(nonveg);
-    const search: Step = { tool: "search_restaurants", input: { query: "biryani" } };
+    const search: Step = { tool: "search_restaurants", input: { query: "dosa" } };
     const choice = async (text: string) => (await say(user.token, text, [search, "Done."])).calls[1].providerOptions?.genie?.useATool ?? false;
     expect(await choice("chicken biryani chahiye")).toBe(true);
     expect(await choice("something that is spicy")).toBe(true);
@@ -279,16 +279,28 @@ describe("the chat route", () => {
     expect(JSON.stringify(reply)).toContain("Shall I place this order?");
   });
 
+  it("says plainly when nobody in the city sells something, and where it is sold", async () => {
+    const user = await signIn({ ...nonveg, city: "Mumbai" });
+    const dessert: Step = { tool: "search_restaurants", input: { query: "dessert" } };
+    const { reply } = await say(user.token, "Dessert", [dessert, "That restaurant has none."]);
+    expect(JSON.stringify(reply)).toContain("No restaurant in Mumbai sells that. It's available in Bengaluru, Delhi, Pune.");
+    expect(JSON.stringify((await say(user.token, "kuch meetha chahiye", [dessert])).reply)).toContain("Aur kya khana chahoge?");
+
+    const delhi = await signIn({ ...nonveg, city: "Delhi" });
+    const biryani: Step = { tool: "search_restaurants", input: { query: "chicken biryani" } };
+    expect(JSON.stringify((await say(delhi.token, "chicken biryani", [biryani])).reply)).toContain("The closest here is Chicken Kathi Roll");
+  });
+
   it("doesn't bring the old cart back up when they ask for something new", async () => {
     const user = await signIn(nonveg);
     await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
     const { reply, tools } = await say(user.token, "sushi", [{ tool: "search_restaurants", input: { query: "sushi" } }, "No sushi here."]);
     expect(JSON.stringify(reply)).not.toContain("cnf_");
     expect(tools).not.toContain("get_menu");
-    // The dosa place sells no biryani. Limiting the search to it would find nothing, so that limit is dropped.
-    const biryani: Step = { tool: "search_restaurants", input: { query: "biryani", restaurant_id: "R001" } };
-    expect(JSON.stringify((await say(user.token, "biryani", [biryani, "Found some."])).reply)).not.toContain('"total_choices":0');
-    expect(JSON.stringify((await say(user.token, "with a biryani", [biryani, "None."])).reply)).toContain('"total_choices":0');
+    // The dosa place sells no fried rice. Limiting the search to it would find nothing, so that limit is dropped.
+    const rice: Step = { tool: "search_restaurants", input: { query: "fried rice", restaurant_id: "R001" } };
+    expect(JSON.stringify((await say(user.token, "fried rice", [rice, "Found some."])).reply)).not.toContain('"total_choices":0');
+    expect(JSON.stringify((await say(user.token, "with a fried rice", [rice, "None."])).reply)).toContain('"total_choices":0');
   });
 
   it("empties the cart for a new chat, but remembers allergies", async () => {

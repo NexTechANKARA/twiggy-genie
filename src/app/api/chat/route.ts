@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       if (confirmed) return { model: justCall("place_order", { confirmation_id: confirmed }) };
       return wantsToSee(text) ? { providerOptions: USE_A_TOOL } : undefined;
     },
-    stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => codeReply(steps, language, adding?.name ?? null) !== null],
+    stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => codeReply(steps, language, adding?.name ?? null, text) !== null],
     maxOutputTokens: 1000, // a normal reply is under 150
     maxRetries: 1,
     temperature: 0.2,
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
 
   const ending = async () => {
     const steps = await result.steps.then((done) => done, () => []); // fails when no model answered
-    return codeReply(steps, language, adding?.name ?? null) ?? missingQuestion(steps, language);
+    return codeReply(steps, language, adding?.name ?? null, text) ?? missingQuestion(steps, language);
   };
   return createUIMessageStreamResponse({
     stream: toUIMessageStream<typeof tools, GenieMessage>({

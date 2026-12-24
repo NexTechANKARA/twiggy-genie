@@ -78,8 +78,13 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
     [
       `Nothing in ${user.city} matches "${filters.query}".`,
       (row) => {
-        const text = words(`${row.name} ${row.restaurant} ${row.cuisine}`).map(singular);
-        return wanted.every((word) => text.includes(word));
+        // "Chicken biryani" must not find the Chicken Roll at "Biryani Express 93". A restaurant's name counts only when
+        // it is given in full ("dosa from Sweet Corner 85") or is all they asked for ("Biryani Express").
+        const food = words(`${row.name} ${row.cuisine}`).map(singular);
+        const place = words(row.restaurant).map(singular);
+        const named = place.every((word) => wanted.includes(word));
+        const onlyPlace = wanted.length > 1 && wanted.every((word) => place.includes(word));
+        return onlyPlace || wanted.every((word) => food.includes(word) || (named && place.includes(word)));
       },
     ],
     [
