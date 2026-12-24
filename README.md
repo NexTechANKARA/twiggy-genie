@@ -14,14 +14,21 @@ Order food from any AI assistant, over MCP. Built for India AI Open, Round 2 (AI
 | Sign up, log in, guest, profile | Done |
 | Genie chat: streaming, tool trace, live cart, live order tracking | Done |
 | Hinglish | Done |
-| Evals | Running; final full run still to come |
+| Evals | Done: 62 of 64 |
 
 ## Evals
 
 `npm run eval` chats with the live site and says yes, like a user. Code grades the final cart and order against the raw
-dataset; no AI judges another AI. The first full run scored **36 of 40 with 0 constraint violations**. Every run,
-including what failed and what we changed, is in [evals/results](evals/results). You can also start one from the
-repo's Actions tab.
+dataset; no AI judges another AI. Every run, including what failed and what we changed, is in
+[evals/results](evals/results). You can also start one from the repo's Actions tab.
+
+| Run | Official 40 | Our 24 extra cases | Constraint violations |
+|---|---|---|---|
+| 23 December, first | 36 | not run in full | 0 |
+| 24 December, latest full | 40 | 22 | 0 |
+
+The latest full run was answered mostly by our backup models, because the first one had reached its free daily limit. One
+case, swapping a dish for a less spicy one, still fails in some runs.
 
 ## Try it
 

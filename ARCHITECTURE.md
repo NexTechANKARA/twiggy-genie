@@ -78,7 +78,7 @@ to. The database can't.
 |---|---|
 | A food, taste, diet, meal, budget or restaurant | Acts: searches, picks, previews |
 | Nothing to search with ("something nice") | Asks one question |
-| Something that isn't there ("make it two", empty cart) | Checks the cart, then asks |
+| Something that isn't there ("make it two", empty cart) | Says the cart is empty, then asks |
 | "Show me the menu" | Looks only. The app draws the complete list, so the AI can't cut it short |
 | Something unsafe or not sold | Says why, and offers a real alternative that the search returned |
 
