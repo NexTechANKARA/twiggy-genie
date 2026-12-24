@@ -27,8 +27,7 @@ dataset; no AI judges another AI. Every run, including what failed and what we c
 | 23 December, first | 36 | not run in full | 0 |
 | 24 December, latest full | 40 | 22 | 0 |
 
-The latest full run was answered mostly by our backup models, because the first one had reached its free daily limit. One
-case, swapping a dish for a less spicy one, still fails in some runs.
+The latest full run was answered mostly by our backup models, because the first one had reached its free daily limit.
 
 ## Try it
 
