@@ -8,7 +8,7 @@ afterAll(() => db.end());
 
 type Dish = { dish_id: string; name: string; price: number; veg_type: string; allergens: string[]; eta_minutes: number };
 type Found = {
-  total_dishes: number;
+  total_choices: number;
   restaurants: { restaurant_id: string; name: string; dishes: Dish[] }[];
   no_match_reason: string | null;
   similar_restaurants: string[];
@@ -65,7 +65,7 @@ describe("search_restaurants", () => {
       { min_spice: 4, max_price: 300, max_eta_minutes: 30 },
     );
     const all = found.restaurants.flatMap((r) => r.dishes);
-    expect(found.total_dishes).toBe(4); // counted separately from the raw dataset
+    expect(found.total_choices).toBe(4); // counted separately from the raw dataset
     for (const d of all) {
       expect(d.veg_type).toBe("veg");
       expect(d.allergens).not.toContain("peanut");
@@ -76,13 +76,13 @@ describe("search_restaurants", () => {
 
   it("intent 3: says prawn curry is unsafe instead of returning it", async () => {
     const found = await search({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" }, { query: "prawn curry" });
-    expect(found.total_dishes).toBe(0);
+    expect(found.total_choices).toBe(0);
     expect(found.no_match_reason).toMatch(/^Every matching dish contains shellfish\.$/);
   });
 
   it("intent 6: 'Spice House 7' does not exist, so it suggests real names", async () => {
     const found = await search({ diet: "nonveg", city: "Bengaluru" }, { query: "Spice House 7" });
-    expect(found.total_dishes).toBe(0);
+    expect(found.total_choices).toBe(0);
     expect(found.similar_restaurants[0]).toBe("Dosa Junction 7");
     expect(found.similar_restaurants).not.toContain("Spice Junction 13"); // closed
     expect(found.open_cuisines).toEqual(["Chinese", "Desserts", "North Indian", "South Indian", "Street Food"]);
@@ -90,7 +90,7 @@ describe("search_restaurants", () => {
 
   it("offers real, safe alternatives when nothing matches", async () => {
     const pune = await search({ diet: "veg", city: "Pune" }, { query: "paneer biryani" });
-    expect(pune.total_dishes).toBe(0);
+    expect(pune.total_choices).toBe(0);
     expect(pune.alternatives[0].name).toMatch(/Paneer/); // the closest thing Pune has
     const dessert = await search({ diet: "veg", city: "Mumbai" }, { course: "dessert", max_price: 150 });
     expect(dessert.no_match_reason).toMatch(/at any price/); // Mumbai has no dessert at all, so more money won't help
@@ -107,13 +107,23 @@ describe("search_restaurants", () => {
   it("lists every different dish once, for people who are just looking", async () => {
     const pune = { diet: "nonveg", allergens: ["shellfish"], city: "Pune" };
     const all = await search(pune, {});
-    expect([all.total_dishes, all.different_dishes.length]).toEqual([475, 32]);
+    expect([all.total_choices, all.different_dishes.length]).toEqual([475, 32]);
     const north = await search(pune, { cuisine: "North Indian" });
     expect(north.different_dishes.map((d) => d.name)).toEqual([
       "Aloo Paratha", "Butter Chicken", "Chole Bhature", "Dal Makhani", "Jeera Rice", "Kadai Paneer", "Paneer Butter Masala", "Rogan Josh",
     ]);
     const noodles = await search(pune, { query: "burnt garlic noodles" });
     expect(noodles.alternatives[0].name).toMatch(/Veg Hakka Noodles/);
+  });
+
+  it("understands Hindi food words, and never lets them override a filter", async () => {
+    const pune = { diet: "nonveg", city: "Pune" };
+    const count = async (filters: Record<string, unknown>) => (await search(pune, filters)).total_choices;
+    expect(await count({ query: "kuch teekha" })).toBe(await count({ min_spice: 4 }));
+    expect(await count({ query: "teekha", min_spice: 5 })).toBe(await count({ min_spice: 5 }));
+    expect(await count({ query: "meetha" })).toBe(await count({ course: "dessert" }));
+    expect(await count({ query: "jhinga curry" })).toBe(await count({ query: "prawn curry" }));
+    expect(await count({ query: "meetha" })).toBeGreaterThan(0);
   });
 
   it("finds a swap: same restaurant, without the old dish", async () => {

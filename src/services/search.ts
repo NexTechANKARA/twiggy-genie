@@ -1,3 +1,4 @@
+import { readFoodWords } from "./food-words";
 import { db } from "@/lib/db";
 import type { Course } from "@/lib/course";
 import { avoidedAllergens } from "./cart";
@@ -52,7 +53,8 @@ const words = (text: string) =>
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, "") : word);
 
 /** Open restaurants in the user's city with dishes that are safe for them, best rated first. */
-export async function searchRestaurants(user: User, filters: SearchFilters) {
+export async function searchRestaurants(user: User, asked: SearchFilters) {
+  const filters = readFoodWords(asked);
   // The restaurant description is left out on purpose: it is untrusted text.
   const { rows } = await db.query<Row>(
     `select d.id dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
@@ -157,11 +159,13 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
     eta_minutes: eta(row),
   });
 
+  const menu = differentDishes(matches);
   const unknown = untaggedAllergens(allergens);
   return {
     city: user.city,
-    total_dishes: matches.length,
-    different_dishes: differentDishes(matches),
+    total_choices: matches.length,
+    different_dish_count: menu.length,
+    different_dishes: menu,
     restaurants: [...groups.values()].slice(0, filters.limit ?? 5).map((dishes) => ({
       restaurant_id: dishes[0].restaurant_id,
       name: dishes[0].restaurant,
@@ -177,6 +181,12 @@ export async function searchRestaurants(user: User, filters: SearchFilters) {
       ? `Dishes have no tag for: ${unknown.join(", ")}. We only checked dish names, so confirm with the restaurant.`
       : null,
   };
+}
+
+/** What someone could order now, so Genie never suggests a cuisine nobody is serving. */
+export async function openCuisines(city: string): Promise<string[]> {
+  const { rows } = await db.query("select distinct cuisine from restaurants where city = $1 and is_open order by cuisine", [city]);
+  return rows.map((row) => row.cuisine);
 }
 
 /** For "Spice House 7", which does not exist: open restaurants with names sharing a word. A shared number counts double. */

@@ -87,6 +87,8 @@ it.each([
   ["chicken biryani for two", "English"],
   ["kuch teekha 300 ke andar", "Hinglish"],
   ["haan kar do", "Hinglish"],
+  ["egg biryani do plate", "Hinglish"],
+  ["what do you have", "English"],
   ["कुछ तीखा खाना है", "Hindi"],
 ])("answers %j in %s", (text, language) => expect(replyLanguage(text)).toBe(language));
 

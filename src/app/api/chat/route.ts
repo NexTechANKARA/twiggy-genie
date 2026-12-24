@@ -16,8 +16,9 @@ import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
 import { callerIp, underLimit } from "@/lib/rate-limit";
-import { avoidAllergens, avoidedAllergens } from "@/services/cart";
+import { avoidAllergens, avoidedAllergens, getCart } from "@/services/cart";
 import { pastOrders } from "@/services/orders";
+import { openCuisines } from "@/services/search";
 
 export const maxDuration = 120;
 
@@ -66,16 +67,18 @@ export async function POST(request: Request) {
 
   const pending = pendingConfirmation(history.at(-1));
   const confirmed = pending && !removed.length && isClearYes(input.data.text) ? pending : null;
-  const [{ tools, close }, orders, allergens] = await Promise.all([
+  const [{ tools, close }, orders, allergens, cart, cuisines] = await Promise.all([
     connectTools(token, confirmed),
     pastOrders(user),
     avoidedAllergens(db, user),
+    getCart(user),
+    openCuisines(user.city),
   ]);
   await saveMessage(user, message);
 
   const result = streamText({
     model,
-    instructions: instructionsFor({ ...user, allergens }, orders, input.data.text, removed),
+    instructions: instructionsFor({ ...user, allergens }, input.data.text, { orders, cart, cuisines, removed }),
     messages: await convertToModelMessages([...forModel(history), message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.

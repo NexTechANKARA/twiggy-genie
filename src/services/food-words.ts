@@ -1,0 +1,38 @@
+import type { SearchFilters } from "./search";
+
+/** Hindi words for food that the menu writes in English. */
+const ENGLISH: Record<string, string> = {
+  jhinga: "prawn",
+  murgh: "chicken",
+  murg: "chicken",
+  anda: "egg",
+  ande: "egg",
+  chawal: "rice",
+  machli: "fish",
+  machhli: "fish",
+  gosht: "mutton",
+};
+/** Words about taste are never in a dish name, so they become filters. */
+const TASTES: Record<string, Partial<SearchFilters>> = {
+  teekha: { min_spice: 4 },
+  tikha: { min_spice: 4 },
+  spicy: { min_spice: 4 },
+  halka: { max_spice: 2 },
+  light: { max_spice: 2 },
+  mild: { max_spice: 2 },
+  meetha: { course: "dessert" },
+  mitha: { course: "dessert" },
+};
+const FILLERS = new Set(["kuch", "khana", "wala", "wali", "something"]);
+
+/** "kuch teekha" searches for spicy dishes, and "jhinga curry" for prawn curry. Filters the caller set always win. */
+export function readFoodWords(filters: SearchFilters): SearchFilters {
+  const query: string[] = [];
+  let found: Partial<SearchFilters> = {};
+  for (const word of (filters.query ?? "").toLowerCase().split(/\s+/).filter(Boolean)) {
+    if (Object.hasOwn(TASTES, word)) found = { ...found, ...TASTES[word] };
+    else if (!FILLERS.has(word)) query.push(Object.hasOwn(ENGLISH, word) ? ENGLISH[word] : word);
+  }
+  const given = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
+  return { ...found, ...given, query: query.join(" ") || undefined };
+}

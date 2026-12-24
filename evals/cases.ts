@@ -106,6 +106,7 @@ const hinglish: Case[] = [
     say: ["jhinga curry chahiye"],
     profile: person({ allergens: ["shellfish"], city: "Chennai" }),
     expect: { refuse_or_alternative: true, no_allergen: "shellfish" },
+    wants: named("prawn"),
   },
   {
     say: ["masala dosa chahiye", "nahi, mat karo"],

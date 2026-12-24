@@ -27,7 +27,8 @@ const differentDishes = z
 
 const SearchOutput = z.object({
   city: z.string(),
-  total_dishes: z.number().describe("Counts every size and restaurant, so the same dish many times"),
+  total_choices: z.number().describe("Every size at every restaurant. Not the number of different dishes."),
+  different_dish_count: z.number(),
   different_dishes: differentDishes,
   restaurants: z.array(
     z.object({
