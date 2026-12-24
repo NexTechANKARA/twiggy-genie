@@ -55,6 +55,7 @@ sequenceDiagram
 |---|---|---|
 | Unsafe dish | Diet and allergens are checked when adding, previewing and ordering | `assertCanOrder` in `services/cart.ts` |
 | Allergy mentioned mid-chat | Code finds it before the AI runs, saves it, and takes unsafe dishes out of the cart | `genie/allergies.ts` |
+| A yes to another question | A plain "yes" counts only if Genie's last message asked one thing: whether to place the order | `genie/confirm.ts` |
 | Ordering without a yes | `place_order` is not among the AI's tools until the user clearly says yes to the ticket just shown | `genie/confirm.ts` |
 | AI picks another confirmation id | The AI is not involved: after a yes, code calls `place_order` with the id the user saw | `genie/tools.ts` |
 | Fake, old or reused id | The id is random, tied to one user and one exact cart, lasts 10 minutes and works once | `services/orders.ts` |

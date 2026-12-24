@@ -157,6 +157,17 @@ export async function emptyCart(user: User) {
   await db.query("update carts set restaurant_id = null where user_id = $1", [user.id]);
 }
 
+/** Puts the cart back as it was, when a reply failed halfway. Otherwise trying again adds the same dish twice. */
+export function restoreCart(user: User, before: Awaited<ReturnType<typeof getCart>>) {
+  return transaction(async (tx) => {
+    await tx.query("delete from cart_items where user_id = $1", [user.id]);
+    await tx.query("update carts set restaurant_id = $2 where user_id = $1", [user.id, before.restaurant?.restaurant_id ?? null]);
+    for (const { dish_id, quantity } of before.items) {
+      await tx.query("insert into cart_items (user_id, dish_id, quantity) values ($1, $2, $3)", [user.id, dish_id, quantity]);
+    }
+  });
+}
+
 export type AddToCart = {
   dish_id: string;
   quantity?: number;

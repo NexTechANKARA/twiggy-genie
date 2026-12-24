@@ -10,7 +10,7 @@ import { handleMcp } from "@/lib/mcp-handler";
 export async function connectTools(
   token: string,
   confirmationId: string | null,
-  { swapped = [], newRequest = false }: { swapped?: string[]; newRequest?: boolean } = {},
+  { swapped = [], searchIn }: { swapped?: string[]; searchIn?: "city" | { restaurant_id: string } } = {},
 ) {
   const client = await createMCPClient({
     transport: {
@@ -22,16 +22,16 @@ export async function connectTools(
   });
   const { place_order, ...tools } = (await client.tools()) as ToolSet;
 
-  // Two things the model kept getting wrong, whatever the instructions said:
-  // a swap must leave out the old dish, and a new request must not search only the old cart's restaurant.
-  if (newRequest) delete tools.get_menu;
-  if (swapped.length || newRequest) {
+  // Things the model kept getting wrong, whatever the instructions said: a swap must leave out the old dish, a new
+  // request must search the whole city, and an addition must come from the cart's restaurant.
+  if (searchIn) delete tools.get_menu;
+  if (swapped.length || searchIn) {
     const search = tools.search_restaurants;
     tools.search_restaurants = {
       ...search,
       execute: (input: object, options: Parameters<NonNullable<typeof search.execute>>[1]) =>
         search.execute!(
-          { ...input, ...(newRequest && { restaurant_id: undefined }), ...(swapped.length && { exclude_words: swapped.slice(0, 5) }) },
+          { ...input, ...(searchIn && { restaurant_id: searchIn === "city" ? undefined : searchIn.restaurant_id }), ...(swapped.length && { exclude_words: swapped.slice(0, 5) }) },
           options,
         ),
     } as ToolSet[string];

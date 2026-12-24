@@ -5,10 +5,10 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 const YES = "yes yeah yep yup ok okay sure confirm confirmed haan haa han ha ji bilkul theek thik हाँ हां जी ठीक".split(" ");
 // Words that can sit around a yes without changing it. Anything else makes the message unclear.
 const AROUND =
-  "please pls place order it the this now go ahead do buy proceed thanks kar karo de hai h bhai abhi mangwa mangao कर दो दे है ऑर्डर करो".split(
+  "please pls place order it the this now go ahead do buy proceed thanks kar kardo karo de hai h bhai abhi mangwa mangao कर दो दे है ऑर्डर करो".split(
     " ",
   );
-const YES_PHRASES = /^place (the |this )?order|^place it|go ahead|^(order )?kar do|^(ऑर्डर )?कर दो/;
+const YES_PHRASES = /^place (the |this )?order|^place it|go ahead|^(order |order place )?(kar do|kardo)|^(ऑर्डर )?कर दो/;
 
 /**
  * True only when every word is a yes or harmless. "Haan, but make it two" has other words, so it is
@@ -23,6 +23,27 @@ export function isClearYes(text: string): boolean {
     (word, i) => (word === "do" || word === "दो") && !["kar", "de", "कर", "दे"].includes(words[i - 1]) && words[i + 1] !== "it",
   );
   return !saysTwo && (words.some((word) => YES.includes(word)) || YES_PHRASES.test(words.join(" ")));
+}
+
+/**
+ * True when a message asks one thing only: whether to place the order. After "or shall I add a Mutton Biryani instead?"
+ * a plain yes could mean the biryani, so it must not order.
+ */
+export function asksToOrder(text: string): boolean {
+  const questions = text.match(/[^.?!।]*\?/g) ?? [];
+  if (questions.length !== 1) return false;
+  const [question] = questions;
+  const other = /\b(or|ya|what|which|kaun\w*|add|instead|else|another|different|change|remove|replace|keep)\b|या /i;
+  return /\b(place|order|confirm)\b|ऑर्डर/i.test(question) && !other.test(question);
+}
+
+/** The id to order with, if these words are a clear yes to the ticket in Genie's last message. */
+export function confirmedBy(text: string, last?: UIMessage): string | null {
+  const pending = pendingConfirmation(last);
+  if (!pending || !isClearYes(text)) return null;
+  const namesTheOrder = /\b(place|order|buy|mangwa|mangao)\b|ऑर्डर/i.test(text); // so does the button
+  const asked = last!.parts.map((part) => (part.type === "text" ? part.text : "")).join(" ");
+  return namesTheOrder || asksToOrder(asked) ? pending : null;
 }
 
 type McpResult = { isError?: boolean; structuredContent?: { confirmation_id?: string }; content?: { text?: string }[] };

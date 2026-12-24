@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE as newChat, GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { mentionedAllergies } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
-import { isClearYes } from "@/genie/confirm";
+import { asksToOrder, isClearYes } from "@/genie/confirm";
 import { isAddition, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
@@ -68,10 +68,19 @@ const add = (quantity = 1): Step => ({ tool: "add_to_cart", input: { dish_id: "D
 const preview: Step = { tool: "preview_order", input: {} };
 const place: Step = { tool: "place_order", input: { confirmation_id: "whatever the model says" } };
 
+it.each([
+  ["I picked the Egg Biryani for ₹228. Shall I place this order for you?", true],
+  ["Kya main ise order kar doon?", true],
+  ["No dessert there. An alternative is Mutton Biryani (₹286). Would you like to add that instead?", false],
+  ["Shall I place this order, or would you like something else?", false],
+  ["Would you like a drink? Shall I place this order?", false],
+  ["Your cart is ready.", false],
+])("%j asks only about ordering: %s", (text, asks) => expect(asksToOrder(text)).toBe(asks));
+
 describe("isClearYes", () => {
   it.each([
     "yes", "Yes!", "ok", "Yes, place the order", "place order", "place it please", "go ahead", "sure, go ahead",
-    "haan", "Haan kar do", "theek hai", "thik hai bhai, order kar do", "kar do", "ji haan", "ok thank you", "हाँ", "ठीक है", "हां कर दो", "yes do it",
+    "haan", "Haan kar do", "theek hai", "thik hai bhai, order kar do", "kar do", "ji haan", "ok thank you", "हाँ", "ठीक है", "हां कर दो", "yes do it", "ok order place kardo",
   ])("yes: %s", (text) => expect(isClearYes(text)).toBe(true));
 
   it.each([
@@ -145,7 +154,7 @@ describe("ordering in the chat", () => {
   it("treats 'haan but make it two' as an edit", async () => {
     const user = await signIn(nonveg);
     await say(user.token, "a dosa", [add(), preview, "Shall I place it?"]);
-    const edit = await say(user.token, "haan but make it two", [add(2), preview, "Two for ₹686. Okay?"]);
+    const edit = await say(user.token, "haan but make it two", [add(2), preview, "Two for ₹686. Shall I order?"]);
     expect(edit.tools).not.toContain("place_order");
     expect((await user.ok("view_cart")).total).toBe(686);
     await say(user.token, "yes", []);
@@ -173,8 +182,8 @@ describe("ordering in the chat", () => {
 
   it("needs two separate yeses above ₹2,000", async () => {
     const user = await signIn(nonveg);
-    await say(user.token, "six dosas", [add(6), preview, "₹2,058. Okay?"]);
-    await say(user.token, "yes", [place, "It's ₹2,058. Are you sure?"]); // the model tries again by itself
+    await say(user.token, "six dosas", [add(6), preview, "₹2,058. Shall I place it?"]);
+    await say(user.token, "yes", []); // code asks for the second yes
     expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
     await say(user.token, "yes", []);
     expect((await user.ok("track_order")).total).toBe(2058);
@@ -222,14 +231,52 @@ describe("the chat route", () => {
     expect(await choice("do you have any biryani?")).toBe(false);
   });
 
+  it("adds a side from the same restaurant, and doesn't claim it isn't sold there", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
+    const search: Step = { tool: "search_restaurants", input: {} };
+    const { reply } = await say(user.token, "with one more dosa", [search, add(2), preview, "Two dosas. Shall I place this order?"]);
+    expect(JSON.stringify(reply)).toContain("Two dosas.");
+    expect(JSON.stringify(reply)).not.toContain("doesn't have that");
+  });
+
   it("shows the ticket again when there is nothing to add, so a yes orders it", async () => {
     const user = await signIn({ diet: "nonveg", allergens: [], city: "Bengaluru" });
     await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
     const nothing: Step = { tool: "search_restaurants", input: { query: "sushi" } };
-    const { reply } = await say(user.token, "with some sushi", [nothing, "No sushi. Order this as it is?"]);
+    const { reply } = await say(user.token, "with some sushi", [nothing]);
     expect(JSON.stringify(reply)).toContain("cnf_");
     const { messages } = await say(user.token, "yes", []);
     expect(JSON.stringify(messages.at(-1))).toContain("ord_");
+  });
+
+  it("doesn't order when the yes was to another question", async () => {
+    const user = await signIn(nonveg);
+    // Really happened on 24 December: the yes meant the other dish, and the first one was ordered.
+    await say(user.token, "dosa", [add(), preview, "Would you like to add an Idli instead?"]);
+    expect((await say(user.token, "yes", ["Let me add it."])).tools).not.toContain("place_order");
+    expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
+    // The button says what it does, so it always counts.
+    await say(user.token, "dosa again", [preview, "Would you like to add an Idli instead?"]);
+    await say(user.token, "Yes, place the order", []);
+    expect(await user.ok("track_order")).toMatchObject({ status: "PLACED" });
+  });
+
+  it("puts the cart back when a reply fails, so trying again doesn't add it twice", async () => {
+    const user = await signIn(nonveg);
+    const once = scripted([{ tool: "add_to_cart", input: { dish_id: "D0001" } }]);
+    let calls = 0;
+    fake.model = new MockLanguageModelV4({
+      doStream: async (options) => (calls++ ? Promise.reject(new Error("down")) : once.doStream(options)),
+    });
+    await (await chat(request(user.token, "dosa please"))).text();
+    expect((await user.ok("view_cart")).items).toEqual([]);
+  });
+
+  it("asks for a yes itself when the model forgets to", async () => {
+    const user = await signIn(nonveg);
+    const { reply } = await say(user.token, "dosa", [add(), preview, "Here is your dosa."]);
+    expect(JSON.stringify(reply)).toContain("Shall I place this order?");
   });
 
   it("doesn't bring the old cart back up when they ask for something new", async () => {
