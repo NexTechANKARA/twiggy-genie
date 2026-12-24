@@ -45,6 +45,7 @@ const SearchOutput = z.object({
     .describe("When nothing matched: real, safe dishes to suggest instead. Ask before adding one."),
   similar_restaurants: z.array(z.string()).describe("Open restaurants with close names, when the one asked for does not exist"),
   open_cuisines: z.array(z.string()).describe("When nothing matched: the only cuisines open in this city now"),
+  sold_in: z.array(z.string()).describe("When nobody in this city sells it: other cities where it is sold now"),
   warning: z.string().nullable(),
 });
 

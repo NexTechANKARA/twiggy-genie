@@ -8,17 +8,18 @@ import {
 } from "ai";
 import { z } from "zod";
 import { mentionedAllergies } from "@/genie/allergies";
+import { justCall } from "@/genie/code-step";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
-import { isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
-import { genieModel } from "@/genie/model";
+import { isAddition, isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
+import { genieModel, USE_A_TOOL } from "@/genie/model";
 import { endWith, placedAt, placedText } from "@/genie/placed";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
 import { callerIp, underLimit } from "@/lib/rate-limit";
-import { avoidAllergens, avoidedAllergens, getCart } from "@/services/cart";
+import { avoidAllergens, avoidedAllergens, emptyCart, getCart } from "@/services/cart";
 import { pastOrders } from "@/services/orders";
 import { openCuisines } from "@/services/search";
 
@@ -37,6 +38,7 @@ export function GET(request: Request) {
 export function DELETE(request: Request) {
   return api(request, async (user) => {
     await clearMessages(user);
+    await emptyCart(user);
     return { ok: true };
   });
 }
@@ -77,30 +79,31 @@ export async function POST(request: Request) {
     avoidedAllergens(db, user),
     openCuisines(user.city),
   ]);
-  await saveMessage(user, message);
+  // "Try again" after a failed reply sends the same words, which are already saved.
+  const last = history.at(-1);
+  const again = last?.role === "user" && last.parts.some((part) => part.type === "text" && part.text === input.data.text);
+  if (again) history.pop();
+  else await saveMessage(user, message);
 
   const result = streamText({
     model,
     instructions: instructionsFor({ ...user, allergens }, input.data.text, { orders, cart, cuisines, removed }),
     messages: await convertToModelMessages([...forModel(history), message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
-    // After a clear yes, ordering isn't left to the model's judgement.
+    // After a clear yes, code orders. The model isn't asked.
     prepareStep: ({ stepNumber, steps }) => {
       if (stepNumber > 0) {
         const last = steps.at(-1)?.toolResults.at(-1);
         const found = (last?.output as { structuredContent?: { total_choices?: number } })?.structuredContent?.total_choices;
         if (removed.length || isQuestion(input.data.text)) return undefined;
         // The model sometimes said "I picked this, shall I order?" without adding it, so a yes ordered nothing.
-        if (last?.toolName === "search_restaurants" && found) return { toolChoice: "required" };
+        if (last?.toolName === "search_restaurants" && found) return { providerOptions: USE_A_TOOL };
         // Nothing to add ("with a dessert"): show the ticket for what they have, so a yes to that counts.
         const nothingToAdd = last?.toolName === "get_menu" || (last?.toolName === "search_restaurants" && found === 0);
-        if (nothingToAdd && cart.items.length && !swapped.length) {
-          return { toolChoice: { type: "tool", toolName: "preview_order" } };
-        }
-        return undefined;
+        return nothingToAdd && cart.items.length && isAddition(input.data.text) ? { model: justCall("preview_order") } : undefined;
       }
-      if (confirmed) return { toolChoice: { type: "tool", toolName: "place_order" } };
-      return wantsToSee(input.data.text) ? { toolChoice: "required" } : undefined;
+      if (confirmed) return { model: justCall("place_order", { confirmation_id: confirmed }) };
+      return wantsToSee(input.data.text) ? { providerOptions: USE_A_TOOL } : undefined;
     },
     stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => placedAt(steps) !== null],
     maxOutputTokens: 1000, // a normal reply is under 150
@@ -136,7 +139,8 @@ export async function POST(request: Request) {
         await close();
         const text = await ending();
         if (text) responseMessage.parts.push({ type: "text", text });
-        if (responseMessage.parts.length) await saveMessage(user, responseMessage);
+        // A reply with no words is one that failed halfway. Not saving it lets "Try again" start clean.
+        if (responseMessage.parts.some((part) => part.type === "text")) await saveMessage(user, responseMessage);
       },
     }).pipeThrough(endWith(ending)),
   });

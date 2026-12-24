@@ -44,8 +44,7 @@ sequenceDiagram
     T-->>U: order ticket, confirmation id valid for 10 minutes
     U->>G: "haan kar do"
     G->>G: is this a clear yes to the ticket just shown?
-    G->>A: now with place_order, locked to that id
-    A->>T: place_order
+    G->>T: place_order with that id (code calls it, not the AI)
     T->>T: use up the id, re-check cart and rules, save the order
     T-->>U: order placed, live tracking
 ```

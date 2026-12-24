@@ -11,6 +11,7 @@ type Found = {
   total_choices: number;
   restaurants: { restaurant_id: string; name: string; dishes: Dish[] }[];
   no_match_reason: string | null;
+  sold_in: string[];
   similar_restaurants: string[];
   alternatives: Dish[];
   open_cuisines: string[];
@@ -131,6 +132,7 @@ describe("search_restaurants", () => {
     const none = await search({ diet: "nonveg", city: "Mumbai" }, { query: "sweet" });
     expect(none.total_choices).toBe(0); // it used to return Veg Thali from "Sweet Point 80"
     expect(none.no_match_reason).toBe("No restaurant in Mumbai has a matching dessert, at any price.");
+    expect(none.sold_in).toEqual(["Bengaluru", "Delhi", "Pune"]);
     expect((await search({ diet: "nonveg", city: "Pune" }, { query: "something sweet" })).total_choices).toBeGreaterThan(0);
     const named = await search({ diet: "nonveg", city: "Delhi" }, { query: "Sweet Kitchen 81" });
     expect(named.restaurants.map((r) => r.restaurant_id)).toEqual(["R081"]);

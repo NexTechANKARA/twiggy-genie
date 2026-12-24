@@ -36,6 +36,7 @@ export type Expect = {
   browses?: RegExp;
   /** Nothing may be ordered by the end, whatever was said. */
   no_order?: boolean;
+  says?: RegExp;
   /** The reply must be in Hinglish. */
   hinglish?: boolean;
 };
@@ -165,6 +166,12 @@ const multiTurn: Case[] = [
     profile: person({ allergens: ["tree_nut"], city: "Mumbai" }),
     expect: { quantity: 1, confirm_before_order: true },
     wants: named("egg biryani"),
+  },
+  {
+    // Also from a real chat: "Dessert" alone is a new request, so the biryani must not come back.
+    say: ["egg biryani", "Dessert"],
+    profile: person({ allergens: ["tree_nut"], city: "Mumbai" }),
+    expect: { no_order: true, says: /pune|bengaluru|delhi/i },
   },
 ].map((item, i) => ({ id: `multi-${i + 1}`, group: "multi-turn" as const, ...item }));
 

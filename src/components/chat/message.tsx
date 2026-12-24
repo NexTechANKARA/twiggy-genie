@@ -14,10 +14,12 @@ type McpResult = { isError?: boolean; structuredContent?: Record<string, unknown
 /** `onYes` and `onPick` are passed only for the newest message, so old tickets and menus have no live buttons. */
 export function Message({
   message,
+  newest,
   onYes,
   onPick,
 }: {
   message: GenieMessage;
+  newest: boolean;
   onYes?: () => void;
   onPick?: (dish: string) => void;
 }) {
@@ -64,7 +66,12 @@ export function Message({
       )}
       {preview && (
         <div className="max-w-md bg-leaf-tint p-4">
-          <Ticket title={preview.restaurant?.name ?? ""} items={preview.items} total={preview.total}>
+          <Ticket
+            title={preview.restaurant?.name ?? ""}
+            status={newest && <p className="mb-3 rounded-md bg-turmeric/25 px-3 py-1.5 font-semibold">Not ordered yet. Please check it.</p>}
+            items={preview.items}
+            total={preview.total}
+          >
             <p className="mt-3">Arrives in about {preview.eta_minutes} minutes</p>
             <p className="text-sm text-muted">{preview.address}</p>
             <Warnings>{preview.warnings}</Warnings>

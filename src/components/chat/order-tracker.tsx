@@ -29,7 +29,10 @@ export function OrderTracker({ order: first }: { order: Order }) {
   const names = Object.keys(STEPS) as (keyof typeof STEPS)[];
   const current = names.indexOf(order.status as keyof typeof STEPS);
   return (
-    <Ticket title={order.restaurant} items={order.items} total={order.total}>
+    <Ticket
+      title={order.restaurant}
+      status={order.status !== "CANCELLED" && <p className="mb-3 rounded-md bg-leaf px-3 py-1.5 font-semibold text-white">Order placed</p>}
+      items={order.items} total={order.total}>
       {order.status === "CANCELLED" ? (
         <p role="status" className="mt-3 font-semibold text-chilli">
           Order cancelled

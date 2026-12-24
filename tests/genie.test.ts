@@ -1,11 +1,11 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { simulateReadableStream } from "ai";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET as readChat, POST as chat } from "@/app/api/chat/route";
+import { DELETE as newChat, GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { mentionedAllergies } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
 import { isClearYes } from "@/genie/confirm";
-import { replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
+import { isAddition, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
 import { signIn } from "./helpers";
@@ -60,7 +60,7 @@ async function say(token: string, text: string, steps: Step[]) {
   expect(response.status).toBe(200);
   await response.text();
   const { messages } = await (await readChat(request(token))).json();
-  return { tools: (model.doStreamCalls[0].tools ?? []).map((tool) => tool.name), calls: model.doStreamCalls, reply: messages.at(-1), messages };
+  return { tools: (model.doStreamCalls[0]?.tools ?? []).map((tool) => tool.name), calls: model.doStreamCalls, reply: messages.at(-1), messages };
 }
 
 const nonveg = { diet: "nonveg", allergens: [], city: "Bengaluru" };
@@ -100,6 +100,13 @@ it.each([
 ])("%j with %j in the cart swaps out %j", (text, cart, out) => expect(swappedOut(text, cart)).toEqual(out));
 
 it.each([
+  ["with a dessert", true],
+  ["aur ek raita", true],
+  ["Dessert", false],
+  ["I want some dessert", false],
+])("%j adds to the order: %s", (text, adds) => expect(isAddition(text)).toBe(adds));
+
+it.each([
   ["mujhe 20 naam batao", true],
   ["show me the menu", true],
   ["chicken biryani mangwa do", false],
@@ -127,9 +134,8 @@ describe("ordering in the chat", () => {
     expect(first.tools).not.toContain("place_order");
     expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
 
-    const second = await say(user.token, "haan kar do", [place, "Ordered."]);
-    expect(second.tools).toContain("place_order");
-    expect(second.calls[0].toolChoice).toEqual({ type: "tool", toolName: "place_order" });
+    const second = await say(user.token, "haan kar do", []);
+    expect(second.calls).toHaveLength(0); // code orders, so no model is asked
     expect(await user.ok("track_order")).toMatchObject({ status: "PLACED", total: 343 });
 
     // The same yes again must not order twice.
@@ -142,7 +148,7 @@ describe("ordering in the chat", () => {
     const edit = await say(user.token, "haan but make it two", [add(2), preview, "Two for ₹686. Okay?"]);
     expect(edit.tools).not.toContain("place_order");
     expect((await user.ok("view_cart")).total).toBe(686);
-    await say(user.token, "yes", [place, "Ordered."]);
+    await say(user.token, "yes", []);
     expect((await user.ok("track_order")).total).toBe(686);
   });
 
@@ -168,9 +174,9 @@ describe("ordering in the chat", () => {
   it("needs two separate yeses above ₹2,000", async () => {
     const user = await signIn(nonveg);
     await say(user.token, "six dosas", [add(6), preview, "₹2,058. Okay?"]);
-    await say(user.token, "yes", [place, place, "It's ₹2,058. Are you sure?"]); // the model tries twice
+    await say(user.token, "yes", [place, "It's ₹2,058. Are you sure?"]); // the model tries again by itself
     expect((await user.refused("track_order")).code).toBe("NOT_FOUND");
-    await say(user.token, "yes", [place, "Ordered."]);
+    await say(user.token, "yes", []);
     expect((await user.ok("track_order")).total).toBe(2058);
   });
 
@@ -209,27 +215,49 @@ describe("the chat route", () => {
   it("makes the model add a dish after a search, unless they only asked a question", async () => {
     const user = await signIn(nonveg);
     const search: Step = { tool: "search_restaurants", input: { query: "biryani" } };
-    const choice = async (text: string) => (await say(user.token, text, [search, "Done."])).calls[1].toolChoice?.type;
-    expect(await choice("chicken biryani chahiye")).toBe("required");
-    expect(await choice("something that is spicy")).toBe("required");
-    expect(await choice("biryani mein kya hai")).toBe("auto");
-    expect(await choice("do you have any biryani?")).toBe("auto");
+    const choice = async (text: string) => (await say(user.token, text, [search, "Done."])).calls[1].providerOptions?.genie?.useATool ?? false;
+    expect(await choice("chicken biryani chahiye")).toBe(true);
+    expect(await choice("something that is spicy")).toBe(true);
+    expect(await choice("biryani mein kya hai")).toBe(false);
+    expect(await choice("do you have any biryani?")).toBe(false);
   });
 
   it("shows the ticket again when there is nothing to add, so a yes orders it", async () => {
     const user = await signIn({ diet: "nonveg", allergens: [], city: "Bengaluru" });
     await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
     const nothing: Step = { tool: "search_restaurants", input: { query: "sushi" } };
-    const { calls } = await say(user.token, "with some sushi", [nothing, preview, "No sushi. Order this as it is?"]);
-    expect(calls[1].toolChoice).toMatchObject({ type: "tool", toolName: "preview_order" });
-    const { messages } = await say(user.token, "yes", [place, "Ordered."]);
+    const { reply } = await say(user.token, "with some sushi", [nothing, "No sushi. Order this as it is?"]);
+    expect(JSON.stringify(reply)).toContain("cnf_");
+    const { messages } = await say(user.token, "yes", []);
     expect(JSON.stringify(messages.at(-1))).toContain("ord_");
+  });
+
+  it("doesn't bring the old cart back up when they ask for something new", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
+    const { reply } = await say(user.token, "sushi", [{ tool: "search_restaurants", input: { query: "sushi" } }, "No sushi here."]);
+    expect(JSON.stringify(reply)).not.toContain("cnf_");
+  });
+
+  it("empties the cart for a new chat, but remembers allergies", async () => {
+    const user = await signIn(nonveg);
+    await say(user.token, "dosa, I'm allergic to peanuts", [add(), "Added."]);
+    await newChat(new Request("http://test/api/chat", { method: "DELETE", headers: { Authorization: `Bearer ${user.token}` } }));
+    expect(await user.ok("view_cart")).toMatchObject({ items: [], restaurant: null, avoiding: ["peanut"] });
+  });
+
+  it("can be asked again after a failed reply, without saving the message twice", async () => {
+    const user = await signIn(nonveg);
+    fake.model = new MockLanguageModelV4({ doStream: async () => Promise.reject(new Error("down")) });
+    await (await chat(request(user.token, "dosa please"))).text();
+    const { messages } = await say(user.token, "dosa please", ["Here you go."]);
+    expect(messages.map((message: GenieMessage) => message.role)).toEqual(["user", "assistant"]);
   });
 
   it("writes the confirmation itself, so a model can't garble it", async () => {
     const user = await signIn(nonveg);
     await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
-    fake.model = scripted([place, "... ... Oops ..."]);
+    fake.model = scripted(["... ... Oops ..."]);
     const sent = await (await chat(request(user.token, "haan kar do"))).text();
     const { messages } = await (await readChat(request(user.token))).json();
     for (const text of [sent, JSON.stringify(messages.at(-1))]) {

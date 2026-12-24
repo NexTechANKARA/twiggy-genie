@@ -151,6 +151,12 @@ async function removeDish(tx: Db, user: User, dishId: string) {
   );
 }
 
+/** For a new chat. Allergies mentioned earlier are kept, because forgetting one is dangerous. */
+export async function emptyCart(user: User) {
+  await db.query("delete from cart_items where user_id = $1", [user.id]);
+  await db.query("update carts set restaurant_id = null where user_id = $1", [user.id]);
+}
+
 export type AddToCart = {
   dish_id: string;
   quantity?: number;

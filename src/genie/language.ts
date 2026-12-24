@@ -14,6 +14,9 @@ export const wantsToSee = (text: string) => /\b(menu|list|naam|names|options|bat
 export const isQuestion = (text: string) =>
   wantsToSee(text) || /\?|^\s*(is|are|does|do|can)\b|\b(what|which|when|how|why|any|kya|kab|kaun|kaunsa|konsa|kitna|kitne)\b/i.test(text);
 
+/** "With a dessert" adds to the order. "Dessert" alone is a new request, and shouldn't bring the old cart back up. */
+export const isAddition = (text: string) => /\b(with|add|also|too|plus|along|extra|another|aur|bhi|saath)\b/i.test(text);
+
 /**
  * The words being swapped out: "swap the paneer for something milder" gives ["paneer"] when paneer is in the cart.
  * "Swap the biryani for egg biryani" gives none, because they still want biryani.

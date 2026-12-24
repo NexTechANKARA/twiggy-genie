@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { rupees, type Item } from "./types";
 
 /** A kitchen order ticket: the cart, the preview and the placed order all look like this. */
-export function Ticket({ title, items, total, children }: { title: string; items: Item[]; total: number; children?: ReactNode }) {
+export function Ticket({ title, status, items, total, children }: { title: string; status?: ReactNode; items: Item[]; total: number; children?: ReactNode }) {
   return (
     <div className="ticket bg-white px-5 pt-4">
+      {status}
       <p className="text-lg font-semibold">{title}</p>
       <ul className="mt-2 space-y-1">
         {items.map((item) => (

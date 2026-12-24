@@ -25,7 +25,7 @@ const transport = new DefaultChatTransport<GenieMessage>({
 });
 
 export function Chat({ initialMessages, initialCart, name }: { initialMessages: GenieMessage[]; initialCart: Cart; name: string | null }) {
-  const { messages, sendMessage, setMessages, status, error, clearError } = useChat<GenieMessage>({ messages: initialMessages, transport });
+  const { messages, sendMessage, regenerate, setMessages, status, error, clearError } = useChat<GenieMessage>({ messages: initialMessages, transport });
   const [text, setText] = useState("");
   const [cart, setCart] = useState(initialCart);
   const end = useRef<HTMLDivElement>(null);
@@ -58,7 +58,10 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
 
   async function startOver() {
     const response = await fetch("/api/chat", { method: "DELETE" });
-    if (response.ok) setMessages([]);
+    if (!response.ok) return;
+    setMessages([]);
+    setCart({ ...cart, restaurant: null, items: [], total: 0, warnings: [] });
+    clearError();
   }
 
   return (
@@ -88,6 +91,7 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
               <Message
                 key={message.id}
                 message={message}
+                newest={i === messages.length - 1}
                 onYes={i === messages.length - 1 && !busy ? () => send("Yes, place the order") : undefined}
                 onPick={i === messages.length - 1 && !busy ? send : undefined}
               />
@@ -97,7 +101,10 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
         )}
         {error && (
           <p role="alert" className="mb-3 rounded-md bg-chilli-tint px-3 py-2.5 text-chilli">
-            {readable(error.message)}
+            {readable(error.message)}{" "}
+            <button onClick={() => void regenerate()} className="cursor-pointer font-semibold underline">
+              Try again
+            </button>
           </p>
         )}
 
@@ -129,7 +136,7 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
           </form>
           {messages.length > 0 && !busy && (
             <button onClick={startOver} className="mt-2 cursor-pointer text-sm text-muted hover:underline">
-              Start a new chat
+              Start a new chat and empty the cart
             </button>
           )}
         </div>

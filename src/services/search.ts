@@ -57,14 +57,13 @@ const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, "") : w
 export async function searchRestaurants(user: User, asked: SearchFilters) {
   const filters = readFoodWords(asked);
   // The restaurant description is left out on purpose: it is untrusted text.
-  const { rows } = await db.query<Row>(
-    `select d.id dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
+  const { rows: everywhere } = await db.query<Row & { city: string }>(
+    `select r.city, d.id dish_id, d.name, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.price,
             d.prep_minutes, d.rating, d.course, r.id restaurant_id, r.name restaurant, r.cuisine,
             r.lat, r.lng, r.rating restaurant_rating, r.is_open
-     from dishes d join restaurants r on r.id = d.restaurant_id
-     where r.city = $1`,
-    [user.city],
+     from dishes d join restaurants r on r.id = d.restaurant_id`,
   );
+  const rows = everywhere.filter((row) => row.city === user.city);
 
   const allergens = [
     ...new Set([...(await avoidedAllergens(db, user)), ...normalizeAllergens(filters.exclude_allergens ?? [])]),
@@ -149,6 +148,13 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
     .filter((row, i, all) => all.findIndex((other) => plainName(other.name) === plainName(row.name)) === i)
     .slice(0, MAX_ALTERNATIVES);
 
+  // The first three filters found nothing here, so nobody in this city sells it at all.
+  const whatTheyAsked = steps.slice(0, ASKED_FOR);
+  const sellsIt = (row: Row) => whatTheyAsked.every(([, keep]) => keep(row));
+  const sold_in = rows.some(sellsIt)
+    ? []
+    : [...new Set(everywhere.filter((row) => row.is_open && sellsIt(row)).map((row) => row.city))].sort();
+
   const describe = (row: Row) => ({
     dish_id: row.dish_id,
     name: row.name,
@@ -179,6 +185,7 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
     alternatives: alternatives.map((row) => ({ ...describe(row), restaurant: row.restaurant })),
     similar_restaurants: matches.length ? [] : similarNames(rows, wanted),
     open_cuisines: matches.length ? [] : [...new Set(rows.filter((row) => row.is_open).map((row) => row.cuisine))].sort(),
+    sold_in,
     warning: unknown.length
       ? `Dishes have no tag for: ${unknown.join(", ")}. We only checked dish names, so confirm with the restaurant.`
       : null,
