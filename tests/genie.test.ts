@@ -199,14 +199,26 @@ describe("the chat route", () => {
     expect((await chat(request(a.token, "hello"))).status).toBe(503);
   });
 
+  it("makes the model add a dish after a search, unless they only asked a question", async () => {
+    const user = await signIn(nonveg);
+    const search: Step = { tool: "search_restaurants", input: { query: "biryani" } };
+    const choice = async (text: string) => (await say(user.token, text, [search, "Done."])).calls[1].toolChoice?.type;
+    expect(await choice("chicken biryani chahiye")).toBe("required");
+    expect(await choice("biryani mein kya hai")).toBe("auto");
+    expect(await choice("do you have any biryani?")).toBe("auto");
+  });
+
   it("switches to the backup model when the first one fails", async () => {
     const { withFallback } = await import("@/genie/model");
     const broken = new MockLanguageModelV4({ doStream: async () => { throw new Error("429"); } });
     const user = await signIn(nonveg);
     const backup = scripted(["Hello from the backup."]);
-    fake.model = withFallback([broken, backup]);
+    const last = scripted(["Not needed."]);
+    Object.assign(backup, { modelId: "backup" });
+    fake.model = withFallback([broken, backup, last]);
     await (await chat(request(user.token, "hello"))).text();
     const { messages } = await (await readChat(request(user.token))).json();
     expect(JSON.stringify(messages.at(-1))).toContain("Hello from the backup.");
+    expect(messages.at(-1).metadata.model).toBe("backup"); // so the evals name the model that really answered
   });
 });

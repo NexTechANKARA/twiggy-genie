@@ -3,8 +3,20 @@ import { createGroq } from "@ai-sdk/groq";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 
 type Model = ReturnType<typeof wrapLanguageModel>;
+type Stream = Awaited<ReturnType<Model["doStream"]>>["stream"];
+type Part = Stream extends ReadableStream<infer P> ? P : never;
 
 const FIRST_REPLY_MS = 10_000;
+
+/** Gemini doesn't say which model answered, and without this every reply is recorded as the first model's. */
+function withModelName(modelId: string) {
+  return new TransformStream<Part, Part>({
+    transform(part, controller) {
+      if (part.type === "finish") controller.enqueue({ type: "response-metadata", modelId });
+      controller.enqueue(part);
+    },
+  });
+}
 
 /** Tries each model in order until one starts answering. A slow or failing model costs one attempt. */
 export function withFallback([first, ...rest]: Model[]): Model {
@@ -18,7 +30,8 @@ export function withFallback([first, ...rest]: Model[]): Model {
         const timer = setTimeout(() => slow.abort(new Error("No reply in time")), FIRST_REPLY_MS);
         try {
           const signals = [slow.signal, params.abortSignal].filter((signal) => signal !== undefined);
-          return await first.doStream({ ...params, abortSignal: AbortSignal.any(signals) });
+          const result = await first.doStream({ ...params, abortSignal: AbortSignal.any(signals) });
+          return { ...result, stream: result.stream.pipeThrough(withModelName(first.modelId)) };
         } catch (error) {
           if (params.abortSignal?.aborted) throw error;
           console.warn(`${first.modelId} failed, trying the next model`, error);

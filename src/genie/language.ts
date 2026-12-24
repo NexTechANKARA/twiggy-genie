@@ -10,6 +10,10 @@ const HINGLISH = new Set(
 /** "Menu batao", "show me the list": they want to see something, so Genie must look it up and not answer from memory. */
 export const wantsToSee = (text: string) => /\b(menu|list|naam|names|options|batao|dikhao|show)\b/i.test(text);
 
+/** A question about the food, not a request for it. "Kya hai" and "what desserts do you have" are questions. */
+export const isQuestion = (text: string) =>
+  wantsToSee(text) || /\?|\b(what|which|when|how|why|is|are|does|any|kya|kab|kaun|kaunsa|konsa|kitna|kitne)\b/i.test(text);
+
 export function replyLanguage(text: string): "English" | "Hindi" | "Hinglish" {
   if (/\p{Script=Devanagari}/u.test(text)) return "Hindi";
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];

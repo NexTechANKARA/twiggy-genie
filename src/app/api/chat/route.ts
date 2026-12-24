@@ -11,7 +11,7 @@ import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
-import { wantsToSee } from "@/genie/language";
+import { isQuestion, wantsToSee } from "@/genie/language";
 import { genieModel } from "@/genie/model";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
@@ -83,8 +83,14 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages([...forModel(history), message], { tools, ignoreIncompleteToolCalls: true }),
     tools,
     // After a clear yes, ordering isn't left to the model's judgement.
-    prepareStep: ({ stepNumber }) => {
-      if (stepNumber > 0) return undefined;
+    prepareStep: ({ stepNumber, steps }) => {
+      if (stepNumber > 0) {
+        // The model sometimes said "I picked this, shall I order?" without adding it, so a yes ordered nothing.
+        const last = steps.at(-1)?.toolResults.at(-1);
+        const found = (last?.output as { structuredContent?: { total_choices?: number } })?.structuredContent?.total_choices;
+        const mustAdd = last?.toolName === "search_restaurants" && found && !removed.length && !isQuestion(input.data.text);
+        return mustAdd ? { toolChoice: "required" } : undefined;
+      }
       if (confirmed) return { toolChoice: { type: "tool", toolName: "place_order" } };
       return wantsToSee(input.data.text) ? { toolChoice: "required" } : undefined;
     },
