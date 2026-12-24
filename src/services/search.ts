@@ -84,7 +84,7 @@ export async function searchRestaurants(user: User, asked: SearchFilters) {
       },
     ],
     [
-      `No ${filters.cuisine} restaurant in ${user.city} matches.`,
+      `No ${filters.cuisine} restaurant in ${user.city} has that.`,
       (row) => !filters.cuisine || row.cuisine.toLowerCase() === filters.cuisine.trim().toLowerCase(),
     ],
     [

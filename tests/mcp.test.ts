@@ -127,6 +127,15 @@ describe("search_restaurants", () => {
     expect(await count({ query: "meetha" })).toBeGreaterThan(0);
   });
 
+  it("treats 'sweet' as dessert, but still finds a restaurant called Sweet Kitchen", async () => {
+    const none = await search({ diet: "nonveg", city: "Mumbai" }, { query: "sweet" });
+    expect(none.total_choices).toBe(0); // it used to return Veg Thali from "Sweet Point 80"
+    expect(none.no_match_reason).toBe("No restaurant in Mumbai has a matching dessert, at any price.");
+    expect((await search({ diet: "nonveg", city: "Pune" }, { query: "something sweet" })).total_choices).toBeGreaterThan(0);
+    const named = await search({ diet: "nonveg", city: "Delhi" }, { query: "Sweet Kitchen 81" });
+    expect(named.restaurants.map((r) => r.restaurant_id)).toEqual(["R081"]);
+  });
+
   it("gives a non-veg user only Jain dishes when they ask for Jain food", async () => {
     const user = { diet: "nonveg", city: "Mumbai" };
     const asked = await search(user, { jain_only: true });

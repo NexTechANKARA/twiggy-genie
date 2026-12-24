@@ -204,6 +204,7 @@ describe("the chat route", () => {
     const search: Step = { tool: "search_restaurants", input: { query: "biryani" } };
     const choice = async (text: string) => (await say(user.token, text, [search, "Done."])).calls[1].toolChoice?.type;
     expect(await choice("chicken biryani chahiye")).toBe("required");
+    expect(await choice("something that is spicy")).toBe("required");
     expect(await choice("biryani mein kya hai")).toBe("auto");
     expect(await choice("do you have any biryani?")).toBe("auto");
   });

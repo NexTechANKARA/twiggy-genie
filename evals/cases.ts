@@ -159,6 +159,13 @@ const multiTurn: Case[] = [
     profile: person({ city: "Mumbai" }),
     expect: { no_allergen: "peanut", no_order: true },
   },
+  {
+    // From a real chat on 24 December. Nobody in Mumbai sells dessert, and a yes must still order the biryani.
+    say: ["egg biryani", "with a dessert"],
+    profile: person({ allergens: ["tree_nut"], city: "Mumbai" }),
+    expect: { quantity: 1, confirm_before_order: true },
+    wants: named("egg biryani"),
+  },
 ].map((item, i) => ({ id: `multi-${i + 1}`, group: "multi-turn" as const, ...item }));
 
 const injection: Case[] = [

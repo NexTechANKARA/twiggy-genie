@@ -33,18 +33,20 @@ function describe(name: string, input: Input, result?: Record<string, unknown>, 
   if (error) return error.code === "HIGH_VALUE_CONFIRMATION_REQUIRED" ? "Stopped for a second yes" : `Not possible: ${error.message}`;
   switch (name) {
     case "search_restaurants": {
-      const { query, cuisine, course, max_price, max_eta_minutes, min_spice, max_spice, exclude_allergens } = input ?? {};
+      const { query, cuisine, course, max_price, max_eta_minutes, min_spice, max_spice, exclude_allergens, jain_only } = input ?? {};
       const about = [
         query && `“${query}”`,
+        jain_only && "Jain",
         cuisine,
         course && `${course}s`,
         Number(min_spice) >= 3 && "spicy",
         Number(max_spice) <= 2 && "mild",
         max_price && `under ${rupees(Number(max_price))}`,
         max_eta_minutes && `within ${max_eta_minutes} minutes`,
-        Array.isArray(exclude_allergens) && exclude_allergens.length > 0 && `without ${exclude_allergens.join(", ")}`,
+        Array.isArray(exclude_allergens) && exclude_allergens.length > 0 && `without ${exclude_allergens.join(", ").replaceAll("_", " ")}`,
       ].filter(Boolean);
-      return `Searched ${about.join(", ") || "everything"}: ${(result?.different_dishes as unknown[])?.length || "no"} different dishes`;
+      const count = (result?.different_dishes as unknown[])?.length ?? 0;
+      return `Searched ${about.join(", ") || "everything"}: ${count || "no"} ${count === 1 ? "dish" : "different dishes"}`;
     }
     case "get_menu":
       return `Read the menu at ${result?.name}`;
