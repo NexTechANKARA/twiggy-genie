@@ -9,7 +9,7 @@ cannot. So every rule that protects a user lives in code, and the prompt only sh
 ```mermaid
 flowchart TD
     Web["Website: chat, cart, tracker"] --> Chat["/api/chat (Genie)"]
-    Chat --> LLM["Gemini, then Groq as backup"]
+    Chat --> LLM["Gemini, with Groq as backup"]
     Chat -->|"MCP client, user's own token"| MCP["/mcp (8 tools)"]
     Apps["Claude, Cursor, MCP Inspector, judges' tests"] -->|bearer token| MCP
     Web --> REST["/api/* (REST)"]
@@ -82,8 +82,22 @@ to. The database can't.
 | "Show me the menu" | Looks only. The app draws the complete list, so the AI can't cut it short |
 | Something unsafe or not sold | Says why, and offers a real alternative that the search returned |
 
-This choice is the AI's, guided by the instructions and measured by the evals. It can be wrong, but it can't be dangerous:
-the guardrails above hold either way.
+This choice is mostly the AI's, guided by the instructions and measured by the evals. It can be wrong, but it can't be
+dangerous: the guardrails above hold either way.
+
+### What code took over from the AI
+
+Each of these began as an instruction that some model ignored in an eval or a real chat:
+
+| Moment | What code does |
+|---|---|
+| After a clear yes | Calls `place_order` and writes the confirmation. One model had written pages of dots |
+| Search found something and the user made a request | The next step must add it. A model had said "I picked this" with an empty cart |
+| A new request while the cart is full | Searches the whole city, not only the cart's restaurant |
+| "Swap the paneer" | Leaves the old dish out of the search |
+| "With a dessert", and the restaurant has none | Says so, shows the ticket again and asks one question |
+| Nobody in the city sells it | Says so and names the cities that do |
+| A reply fails halfway | Puts the cart back, so trying again doesn't add a dish twice |
 
 ## Data model
 
@@ -119,8 +133,8 @@ website gets each change pushed over server-sent events.
 ## AI models
 
 Gemini 3.5 Flash-Lite answers. If it fails or takes over 10 seconds to start, Gemini 3.1 Flash-Lite is tried, then
-gpt-oss-120b and gpt-oss-20b on Groq. All four are on free tiers, each with its own daily limit. To keep requests small, only the last two replies are sent with their
-tool results; older ones are sent as plain text.
+gpt-oss-120b and gpt-oss-20b on Groq. All four are on free tiers, each with its own daily limit. To keep
+requests small, only the last two replies are sent with their tool results; older ones are sent as plain text.
 
 ## Evals
 
@@ -134,7 +148,7 @@ dataset, without using the app's own rules, and no AI judges another AI. Results
 |---|---|---|
 | One app instead of three services | One deploy, one set of rules, less to go wrong | The parts can't scale separately |
 | Plain SQL instead of an ORM | The locking and one-time ids are visible in the code | Column types are written by hand |
-| Search loads a city's dishes and filters in code | One definition of "safe", and an exact reason when nothing matches | Reads about 500 rows per search; a bigger menu would need filters in SQL |
+| Search loads the dishes and filters in code | One definition of "safe", and an exact reason when nothing matches | Reads all 3,000 rows per search, to also know which cities sell a dish; a bigger menu would need filters in SQL |
 | Stateless MCP server | Works on serverless, nothing to keep in memory | Can't push messages to older clients |
 | A strict list of yes words | Never mistakes an edit for a yes | An unusual yes gets asked again |
 | Free AI tiers | Costs nothing | Slower at busy times, daily limits |

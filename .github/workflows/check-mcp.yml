@@ -1,0 +1,15 @@
+name: Check MCP
+# Places and cancels one order on the live site with the official MCP Inspector. Needs no secrets and uses no AI.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: scripts/check-mcp.sh https://twiggy-genie-neon-pi.vercel.app
