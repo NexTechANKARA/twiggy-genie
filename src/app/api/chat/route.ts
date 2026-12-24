@@ -11,7 +11,7 @@ import { mentionedAllergies } from "@/genie/allergies";
 import { isClearYes, pendingConfirmation } from "@/genie/confirm";
 import { clearMessages, forModel, loadMessages, saveMessage, type GenieMessage } from "@/genie/history";
 import { instructionsFor } from "@/genie/instructions";
-import { isQuestion, wantsToSee } from "@/genie/language";
+import { isQuestion, swappedOut, wantsToSee } from "@/genie/language";
 import { genieModel } from "@/genie/model";
 import { connectTools } from "@/genie/tools";
 import { api, body, fail, identify, notSignedIn, tooMany } from "@/lib/api";
@@ -68,11 +68,12 @@ export async function POST(request: Request) {
 
   const pending = pendingConfirmation(history.at(-1));
   const confirmed = pending && !removed.length && isClearYes(input.data.text) ? pending : null;
-  const [{ tools, close }, orders, allergens, cart, cuisines] = await Promise.all([
-    connectTools(token, confirmed),
+  const cart = await getCart(user);
+  const swapped = swappedOut(input.data.text, cart.items.map((item) => item.name));
+  const [{ tools, close }, orders, allergens, cuisines] = await Promise.all([
+    connectTools(token, confirmed, swapped),
     pastOrders(user),
     avoidedAllergens(db, user),
-    getCart(user),
     openCuisines(user.city),
   ]);
   await saveMessage(user, message);
@@ -85,11 +86,17 @@ export async function POST(request: Request) {
     // After a clear yes, ordering isn't left to the model's judgement.
     prepareStep: ({ stepNumber, steps }) => {
       if (stepNumber > 0) {
-        // The model sometimes said "I picked this, shall I order?" without adding it, so a yes ordered nothing.
         const last = steps.at(-1)?.toolResults.at(-1);
         const found = (last?.output as { structuredContent?: { total_choices?: number } })?.structuredContent?.total_choices;
-        const mustAdd = last?.toolName === "search_restaurants" && found && !removed.length && !isQuestion(input.data.text);
-        return mustAdd ? { toolChoice: "required" } : undefined;
+        if (removed.length || isQuestion(input.data.text)) return undefined;
+        // The model sometimes said "I picked this, shall I order?" without adding it, so a yes ordered nothing.
+        if (last?.toolName === "search_restaurants" && found) return { toolChoice: "required" };
+        // Nothing to add ("with a dessert"): show the ticket for what they have, so a yes to that counts.
+        const nothingToAdd = last?.toolName === "get_menu" || (last?.toolName === "search_restaurants" && found === 0);
+        if (nothingToAdd && cart.items.length && !swapped.length) {
+          return { toolChoice: { type: "tool", toolName: "preview_order" } };
+        }
+        return undefined;
       }
       if (confirmed) return { toolChoice: { type: "tool", toolName: "place_order" } };
       return wantsToSee(input.data.text) ? { toolChoice: "required" } : undefined;

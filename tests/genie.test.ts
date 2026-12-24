@@ -5,7 +5,7 @@ import { GET as readChat, POST as chat } from "@/app/api/chat/route";
 import { mentionedAllergies } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
 import { isClearYes } from "@/genie/confirm";
-import { replyLanguage, wantsToSee } from "@/genie/language";
+import { replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
 import { signIn } from "./helpers";
@@ -91,6 +91,13 @@ it.each([
   ["what do you have", "English"],
   ["कुछ तीखा खाना है", "Hindi"],
 ])("answers %j in %s", (text, language) => expect(replyLanguage(text)).toBe(language));
+
+it.each([
+  ["swap the paneer for something less spicy", ["Kadai Paneer (Large)"], ["paneer"]],
+  ["swap the biryani for egg biryani", ["Mutton Biryani"], []],
+  ["swap the dosa for idli", ["Mutton Biryani"], []],
+  ["masala dosa please", ["Masala Dosa"], []],
+])("%j with %j in the cart swaps out %j", (text, cart, out) => expect(swappedOut(text, cart)).toEqual(out));
 
 it.each([
   ["mujhe 20 naam batao", true],
@@ -207,6 +214,16 @@ describe("the chat route", () => {
     expect(await choice("something that is spicy")).toBe("required");
     expect(await choice("biryani mein kya hai")).toBe("auto");
     expect(await choice("do you have any biryani?")).toBe("auto");
+  });
+
+  it("shows the ticket again when there is nothing to add, so a yes orders it", async () => {
+    const user = await signIn({ diet: "nonveg", allergens: [], city: "Bengaluru" });
+    await say(user.token, "dosa", [add(), preview, "Shall I order it?"]);
+    const nothing: Step = { tool: "search_restaurants", input: { query: "sushi" } };
+    const { calls } = await say(user.token, "with some sushi", [nothing, preview, "No sushi. Order this as it is?"]);
+    expect(calls[1].toolChoice).toMatchObject({ type: "tool", toolName: "preview_order" });
+    const { messages } = await say(user.token, "yes", [place, "Ordered."]);
+    expect(JSON.stringify(messages.at(-1))).toContain("ord_");
   });
 
   it("switches to the backup model when the first one fails", async () => {

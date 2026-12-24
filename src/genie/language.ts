@@ -14,6 +14,16 @@ export const wantsToSee = (text: string) => /\b(menu|list|naam|names|options|bat
 export const isQuestion = (text: string) =>
   wantsToSee(text) || /\?|^\s*(is|are|does|do|can)\b|\b(what|which|when|how|why|any|kya|kab|kaun|kaunsa|konsa|kitna|kitne)\b/i.test(text);
 
+/**
+ * The words being swapped out: "swap the paneer for something milder" gives ["paneer"] when paneer is in the cart.
+ * "Swap the biryani for egg biryani" gives none, because they still want biryani.
+ */
+export function swappedOut(text: string, cartNames: string[]): string[] {
+  const [, out, wanted] = /\b(?:swap|replace|exchange)\s+(?:the |my )?(.+?)\s+(?:for|with|to)\s+(.+)/i.exec(text.toLowerCase()) ?? [];
+  const inCart = cartNames.join(" ").toLowerCase().split(/[^a-z]+/);
+  return (out ?? "").split(/[^a-z]+/).filter((word) => word && inCart.includes(word) && !wanted.includes(word));
+}
+
 export function replyLanguage(text: string): "English" | "Hindi" | "Hinglish" {
   if (/\p{Script=Devanagari}/u.test(text)) return "Hindi";
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];

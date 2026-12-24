@@ -7,7 +7,7 @@ import { handleMcp } from "@/lib/mcp-handler";
  * Requests go through the real MCP protocol and token check. They skip the network because the
  * server runs in the same app.
  */
-export async function connectTools(token: string, confirmationId: string | null) {
+export async function connectTools(token: string, confirmationId: string | null, swapped: string[] = []) {
   const client = await createMCPClient({
     transport: {
       type: "http",
@@ -17,6 +17,16 @@ export async function connectTools(token: string, confirmationId: string | null)
     },
   });
   const { place_order, ...tools } = (await client.tools()) as ToolSet;
+
+  // The model often forgets this, and then swaps a dish for another one like it.
+  if (swapped.length) {
+    const search = tools.search_restaurants;
+    tools.search_restaurants = {
+      ...search,
+      execute: (input: object, options: Parameters<NonNullable<typeof search.execute>>[1]) =>
+        search.execute!({ ...input, exclude_words: swapped.slice(0, 5) }, options),
+    } as ToolSet[string];
+  }
 
   // Without a clear yes the model has no way to order. With one, it can only order what was shown,
   // once per message: a repeated call gets the first answer again.
