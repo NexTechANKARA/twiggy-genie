@@ -8,8 +8,8 @@ const TIMEOUT_MS = 15_000;
  * because Whisper can repeat its prompt when it hears only noise.
  */
 const PROMPT =
-  "Kuch teekha chahiye 300 ke andar, moongfali nahi. Paneer butter masala, masala dosa, egg biryani, kadai paneer, " +
-  "pav bhaji, gulab jamun, chole bhature. Menu batao. Make it two.";
+  "Genie, menu batao. Kuch teekha chahiye 300 ke andar, moongfali nahi. Paneer butter masala, masala dosa, egg biryani, kadai paneer, " +
+  "pav bhaji, gulab jamun, chole bhature, lemon rice. Make it two.";
 
 type Segment = { no_speech_prob: number; avg_logprob: number };
 

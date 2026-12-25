@@ -143,7 +143,9 @@ browser's own speech recognition because it doesn't work in Brave or Firefox. Re
 with the phone's own voice.
 
 **Voice alone can't place an order.** Whisper can hear a "yes" in noise. So while a ticket is waiting, spoken words go in the
-box for the user to check and send. Clips that are mostly noise are refused. Clips are not stored by Twiggy.
+box for the user to check and send. The same happens when they
+leave something out that we can't make out: "moongfali nahi" was once heard as "मुंखवली नहीं", and a missed allergy is
+dangerous. Clips that are mostly noise are refused. Clips are not stored by Twiggy.
 
 ## Evals
 

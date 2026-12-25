@@ -16,6 +16,15 @@ const HINDI: Record<string, string> = {
   "नहीं": "nahi", "नही": "nahi", "मत": "mat", "बिना": "bina", "नो": "no", "के": "ke",
 };
 
+/**
+ * True when someone leaves something out but we don't know what: "मुंखवली नहीं" is moongfali misheard by voice. Then the
+ * words must be checked by the person who said them, because a missed allergy is dangerous.
+ */
+export function unclearAllergy(text: string): boolean {
+  const leavesOut = /\b(no|without|avoid|bina|nahi|nahin|mat|allerg\w*)\b|नहीं|नही|बिना|एलर्जी|एलर्जिक/i.test(text);
+  return leavesOut && mentionedAllergies(text).length === 0;
+}
+
 /** "no peanuts" -> ["peanut"], "I'm allergic to kaju" -> ["tree_nut"], "a peanut chikki" -> [] */
 export function mentionedAllergies(text: string): string[] {
   const words = (text.toLowerCase().normalize("NFC").match(/[\p{L}\p{M}]+/gu) ?? []).map((word) => HINDI[word] ?? word);

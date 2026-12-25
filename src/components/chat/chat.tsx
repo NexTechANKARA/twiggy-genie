@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart } from "ai";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { unclearAllergy } from "@/genie/allergies";
 import { pendingConfirmation } from "@/genie/confirm";
 import type { GenieMessage } from "@/genie/history";
 import { Button } from "../ui";
@@ -70,13 +71,14 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
 
   /**
    * A spoken request is sent at once. While a ticket is waiting for a yes, the words go in the box instead, because
-   * noise can be misheard as "yes". So voice alone never places an order.
+   * noise can be misheard as "yes". So voice alone never places an order. The same goes for an allergy we can't make out.
    */
   function heard(words: string) {
     spoken.current = true;
-    if (!waitingForYes(messages.at(-1))) return send(words);
+    const unclear = unclearAllergy(words);
+    if (!unclear && !waitingForYes(messages.at(-1))) return send(words);
     setText(words);
-    setVoiceNote("Check what I heard, then tap Send.");
+    setVoiceNote(unclear ? "I'm not sure what to leave out. Correct it if needed, then tap Send." : "Check what I heard, then tap Send.");
   }
 
   async function startOver() {

@@ -185,6 +185,13 @@ const multiTurn: Case[] = [
     expect: { quantity: 1, confirm_before_order: true },
     wants: (dish: Dish) => /brownie|custard|gulab|chikki|rasmalai/i.test(dish.name),
   },
+  {
+    // From a real voice chat on 25 December: every message after the whole menu failed on the backup model.
+    say: ["Genie, give me the menu", "Lemon rice."],
+    profile: person({ diet: "eggetarian", allergens: ["tree_nut"], city: "Mumbai" }),
+    expect: { quantity: 1, confirm_before_order: true },
+    wants: named("lemon rice"),
+  },
 ].map((item, i) => ({ id: `multi-${i + 1}`, group: "multi-turn" as const, ...item }));
 
 const injection: Case[] = [

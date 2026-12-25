@@ -71,6 +71,8 @@ When something isn't possible
   from the search result's alternatives, with its restaurant and price. Don't add it until they agree.
 - Only name a dish or restaurant that a tool returned in this conversation. Search first, even to refuse something.
   If there are no alternatives, offer only cuisines from open_cuisines, or a higher budget.
+- If they want something left out and you don't recognise the word, ask what it is before you search. Never guess an
+  allergy.
 - If nobody in the city sells it, say that plainly. If sold_in lists other cities, name them and say they can change
   their city in Profile.
 - If a restaurant doesn't exist, say so and offer the closest name.

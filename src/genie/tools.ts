@@ -25,17 +25,17 @@ export async function connectTools(
   // Things the model kept getting wrong, whatever the instructions said: a swap must leave out the old dish, a new
   // request must search the whole city, and an addition must come from the cart's restaurant.
   if (searchIn) delete tools.get_menu;
-  if (swapped.length || searchIn) {
-    const search = tools.search_restaurants;
-    tools.search_restaurants = {
-      ...search,
-      execute: (input: object, options: Parameters<NonNullable<typeof search.execute>>[1]) =>
-        search.execute!(
-          { ...input, ...(searchIn && { restaurant_id: searchIn === "city" ? undefined : searchIn.restaurant_id }), ...(swapped.length && { exclude_words: swapped.slice(0, 5) }) },
-          options,
-        ),
-    } as ToolSet[string];
-  }
+  const search = tools.search_restaurants;
+  const always = {
+    ...(searchIn && { restaurant_id: searchIn === "city" ? undefined : searchIn.restaurant_id }),
+    ...(swapped.length && { exclude_words: swapped.slice(0, 5) }),
+  };
+  tools.search_restaurants = {
+    ...search,
+    // Five restaurants are enough to choose from. The complete list of dishes comes with every search anyway.
+    execute: (input: { limit?: number }, options: Parameters<NonNullable<typeof search.execute>>[1]) =>
+      search.execute!({ ...input, ...always, limit: Math.min(input.limit ?? 5, 5) }, options),
+  } as ToolSet[string];
 
   // Without a clear yes the model has no way to order. With one, it can only order what was shown,
   // once per message: a repeated call gets the first answer again.

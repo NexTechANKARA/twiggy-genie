@@ -2,7 +2,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { simulateReadableStream } from "ai";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE as newChat, GET as readChat, POST as chat } from "@/app/api/chat/route";
-import { mentionedAllergies } from "@/genie/allergies";
+import { mentionedAllergies, unclearAllergy } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
 import { asksToOrder, isClearYes } from "@/genie/confirm";
 import { isAddition, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
@@ -139,6 +139,24 @@ it.each([
   ["egg fried rice please", []],
   ["peanut chikki", []],
 ])("%j mentions allergies %j", (text, allergies) => expect(mentionedAllergies(text)).toEqual(allergies));
+
+it.each([
+  ["कुछ तीका चाहिए, मुंखवली नहीं.", true], // moongfali, as Whisper heard it on 25 December
+  ["कुछ तीका चाहिए, peanuts नहीं.", false],
+  ["something spicy, no pea nut butter stuff", true],
+  ["no peanuts please", false],
+  ["masala dosa", false],
+])("%j leaves out something we can't make out: %s", (text, unclear) => expect(unclearAllergy(text)).toBe(unclear));
+
+it("stays small enough for the backup model after someone asks for the whole menu", async () => {
+  const user = await signIn({ ...nonveg, city: "Mumbai" });
+  const menu: Step = { tool: "search_restaurants", input: { limit: 20 } };
+  await say(user.token, "give me the menu", [menu, "Which one?"]);
+  const { calls } = await say(user.token, "lemon rice", ["Sure."]);
+  // The limit is 8,000 tokens with the 1,000 kept for the answer. Four letters are about one token.
+  const { prompt, tools } = calls[0];
+  expect(JSON.stringify({ prompt, tools }).length / 4).toBeLessThan(5000);
+});
 
 describe("ordering in the chat", () => {
   it("has no way to order until the user says yes to a preview, then orders exactly that", async () => {

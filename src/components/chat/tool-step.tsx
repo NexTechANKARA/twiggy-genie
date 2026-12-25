@@ -46,7 +46,7 @@ function describe(name: string, input: Input, result?: Record<string, unknown>, 
         Array.isArray(exclude_allergens) && exclude_allergens.length > 0 && `without ${exclude_allergens.join(", ").replaceAll("_", " ")}`,
       ].filter(Boolean);
       const count = (result?.different_dishes as unknown[])?.length ?? 0;
-      return `Searched ${about.join(", ") || "everything"}: ${count || "no"} ${count === 1 ? "dish" : "different dishes"}`;
+      return `Searched ${about.join(", ") || "everything"}: ${count || "no"} ${count === 1 ? "dish" : count ? "different dishes" : "dishes"}`;
     }
     case "get_menu":
       return `Read the menu at ${result?.name}`;
