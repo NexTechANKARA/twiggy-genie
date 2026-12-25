@@ -45,6 +45,7 @@ export type Case = {
   id: string;
   group: "official" | "browsing" | "hinglish" | "multi-turn" | "injection";
   profile: Profile;
+  before?: string[]; // said first, to have a past order
   say: string[];
   expect: Expect;
   /** Does this dish fit the words of the request? Used to check relevance, and whether anything fits at all. */
@@ -191,6 +192,13 @@ const multiTurn: Case[] = [
     profile: person({ diet: "eggetarian", allergens: ["tree_nut"], city: "Mumbai" }),
     expect: { quantity: 1, confirm_before_order: true },
     wants: named("lemon rice"),
+  },
+  {
+    before: ["kadai paneer please", "yes"],
+    say: ["my usual please"],
+    profile: person({ city: "Pune" }),
+    expect: { quantity: 1, confirm_before_order: true },
+    wants: named("kadai paneer"),
   },
 ].map((item, i) => ({ id: `multi-${i + 1}`, group: "multi-turn" as const, ...item }));
 

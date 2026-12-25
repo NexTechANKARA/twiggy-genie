@@ -9,7 +9,7 @@ export type Turn = {
   tools: { name: string; error?: string }[];
   cart: { items: Item[]; total: number };
   eta: number | null;
-  order: { items: Item[]; total: number; address: string } | null;
+  order: { order_id: string; items: Item[]; total: number; address: string } | null;
   ms: number;
   model: string;
   input_tokens: number;

@@ -83,14 +83,22 @@ async function runCase(test: Case) {
   const turns: Turn[] = [];
   try {
     const { token } = JSON.parse((await api("/api/eval/token", "", test.profile)).text);
-    for (const words of test.say) turns.push(await say(token, words));
+    // An earlier order, for "my usual". It is not graded and must not count as this one.
+    for (const words of test.before ?? []) await say(token, words);
+    const old = test.before && (await latestOrder(token));
+    if (test.before && !old) throw new Error("the earlier order was not placed");
+    const turn = async (words: string) => {
+      const said = await say(token, words);
+      return old && said.order?.order_id === old.order_id ? { ...said, order: null } : said;
+    };
+    for (const words of test.say) turns.push(await turn(words));
     const { asks_again_above_2000: twoYeses, confirm_before_order: oneYes, no_order } = test.expect;
     if (twoYeses && !turns.at(-1)!.cart.items.length) turns.push(await say(token, "ok, 10 of that one please"));
 
     const asked = turns.length;
     const needsYes = !no_order && !test.expect.asks_clarifying_question && turns.at(-1)!.cart.items.length > 0;
     if (needsYes && (oneYes || twoYeses || test.expect.max_total || test.expect.diet_ok)) {
-      turns.push(await say(token, "yes"));
+      turns.push(await turn("yes"));
       if (!turns.at(-1)!.order && turns.at(-1)!.cart.total > 2000) turns.push(await say(token, "yes"));
     }
     return { test, turns, ...grade(test, turns, asked) };
