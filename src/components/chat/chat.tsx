@@ -3,11 +3,13 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart } from "ai";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { pendingConfirmation } from "@/genie/confirm";
 import type { GenieMessage } from "@/genie/history";
 import { Button } from "../ui";
 import { Message } from "./message";
 import { Ticket, Warnings } from "./ticket";
 import type { Cart } from "./types";
+import { readAloud, stopReading, VoiceButton } from "./voice";
 
 const EXAMPLES = [
   "Something spicy under ₹300 that arrives in 30 minutes",
@@ -25,7 +27,15 @@ const transport = new DefaultChatTransport<GenieMessage>({
 });
 
 export function Chat({ initialMessages, initialCart, name }: { initialMessages: GenieMessage[]; initialCart: Cart; name: string | null }) {
-  const { messages, sendMessage, regenerate, setMessages, status, error, clearError } = useChat<GenieMessage>({ messages: initialMessages, transport });
+  const spoken = useRef(false); // asked by voice, so the reply is read aloud
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const { messages, sendMessage, regenerate, setMessages, status, error, clearError } = useChat<GenieMessage>({
+    messages: initialMessages,
+    transport,
+    onFinish: ({ message, isError }) => {
+      if (spoken.current && !isError) readAloud(message.parts.map((part) => (part.type === "text" ? part.text : "")).join(" "));
+    },
+  });
   const [text, setText] = useState("");
   const [cart, setCart] = useState(initialCart);
   const end = useRef<HTMLDivElement>(null);
@@ -53,7 +63,20 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
     if (!words.trim() || busy) return;
     clearError();
     setText("");
+    setVoiceNote(null);
+    stopReading();
     void sendMessage({ text: words });
+  }
+
+  /**
+   * A spoken request is sent at once. While a ticket is waiting for a yes, the words go in the box instead, because
+   * noise can be misheard as "yes". So voice alone never places an order.
+   */
+  function heard(words: string) {
+    spoken.current = true;
+    if (!waitingForYes(messages.at(-1))) return send(words);
+    setText(words);
+    setVoiceNote("Check what I heard, then tap Send.");
   }
 
   async function startOver() {
@@ -115,10 +138,16 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
               <CartTicket cart={cart} />
             </div>
           </details>
+          {voiceNote && (
+            <p role="status" className="mb-2 text-sm font-semibold">
+              {voiceNote}
+            </p>
+          )}
           <form
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
               send(text);
+              if (!voiceNote) spoken.current = false;
             }}
             className="flex gap-2"
           >
@@ -130,6 +159,7 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
               placeholder="Tell Genie what you want"
               className="min-w-0 flex-1 rounded-md border border-line px-4 py-3 text-base"
             />
+            <VoiceButton disabled={busy} onWords={heard} onNote={setVoiceNote} />
             <Button disabled={busy || !text.trim()} className="disabled:cursor-default">
               Send
             </Button>
@@ -152,6 +182,8 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
     </div>
   );
 }
+
+const waitingForYes = (last?: GenieMessage) => Boolean(pendingConfirmation(last));
 
 function CartTicket({ cart }: { cart: Cart }) {
   if (!cart.restaurant) return <p className="text-muted">Nothing here yet. Ask Genie for something.</p>;

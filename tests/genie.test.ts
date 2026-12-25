@@ -131,6 +131,11 @@ it.each([
   ["I have a fish allergy", ["fish"]],
   ["swap the paneer for something less spicy", []],
   ["no paneer today", []],
+  ["मूंगफली नहीं चाहिए", ["peanut"]],
+  ["मुझे दूध से एलर्जी है", ["dairy"]],
+  ["बिना अंडे के", ["egg"]],
+  ["bina ande ke", ["egg"]],
+  ["पनीर बटर मसाला", []],
   ["egg fried rice please", []],
   ["peanut chikki", []],
 ])("%j mentions allergies %j", (text, allergies) => expect(mentionedAllergies(text)).toEqual(allergies));

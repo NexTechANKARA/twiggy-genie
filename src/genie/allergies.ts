@@ -2,14 +2,23 @@
 import { ALLERGEN_WORDS, normalizeAllergens } from "@/services/rules";
 
 // "No paneer" is usually taste, not an allergy, so without the word "allergy" only these count.
-const PLAIN = "peanut peanuts groundnut moongfali mungfali nut nuts dairy milk doodh lactose gluten egg eggs anda soy soya shellfish".split(" ");
+const PLAIN = "peanut peanuts groundnut moongfali mungfali nut nuts dairy milk doodh lactose gluten egg eggs anda ande soy soya shellfish".split(" ");
 const BEFORE = ["no", "without", "avoid", "bina"];
 const AFTER = ["nahi", "nahin", "mat", "free", "bina"];
 const ALL = [...Object.keys(ALLERGEN_WORDS).map((tag) => tag.replace("_", " ")), ...Object.values(ALLERGEN_WORDS).flat(), "nut", "nuts", "fish"];
 
+/** The same words in Hindi letters, which people type and voice sometimes gives. */
+const HINDI: Record<string, string> = {
+  "मूंगफली": "moongfali", "मूँगफली": "moongfali", "काजू": "kaju", "बादाम": "badam", "अखरोट": "akhrot", "पिस्ता": "pista",
+  "दूध": "doodh", "पनीर": "paneer", "दही": "dahi", "घी": "ghee", "मक्खन": "butter", "चीज़": "cheese",
+  "गेहूं": "gehu", "गेहूँ": "gehu", "मैदा": "maida", "आटा": "atta", "अंडा": "anda", "अंडे": "ande", "अण्डा": "anda",
+  "सोया": "soya", "झींगा": "jhinga", "मछली": "fish", "एलर्जी": "allergy", "एलर्जिक": "allergic",
+  "नहीं": "nahi", "नही": "nahi", "मत": "mat", "बिना": "bina", "नो": "no", "के": "ke",
+};
+
 /** "no peanuts" -> ["peanut"], "I'm allergic to kaju" -> ["tree_nut"], "a peanut chikki" -> [] */
 export function mentionedAllergies(text: string): string[] {
-  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const words = (text.toLowerCase().normalize("NFC").match(/[\p{L}\p{M}]+/gu) ?? []).map((word) => HINDI[word] ?? word);
   if (words.some((word) => word.startsWith("allerg"))) {
     const said = ` ${words.join(" ")} `;
     return normalizeAllergens(ALL.filter((word) => said.includes(` ${word} `)));

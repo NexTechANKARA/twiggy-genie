@@ -22,6 +22,7 @@ Things to try:
 - `order something spicy under 300 that arrives in 30 minutes, no peanuts`
 - `make it two`, then `swap the dosa for something less spicy`
 - `kuch meetha chahiye`, `menu batao`, `haan kar do`
+- Tap the microphone and say "kuch teekha chahiye, moongfali nahi"
 - Above ₹2,000: ask for 10 of something, and it asks twice
 
 To order from Claude Code, Cursor or another MCP app, open **Profile** and choose **Link an app**.
@@ -43,7 +44,8 @@ keep working.
 | G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat, over server-sent events | Done |
 | Bonus | Hinglish: understands it and replies in it | Done |
-| Bonus | Voice, group orders, time or weather suggestions | Not built |
+| Bonus | Voice: tap the microphone, speak in English or Hinglish, and hear the reply | Done |
+| Bonus | Group orders, time or weather suggestions | Not built |
 
 ## Evals
 
@@ -64,7 +66,7 @@ The latest full run was answered mostly by our backup models, because the first 
 app has changed since then, and we have run only the affected cases again. Every run, including what failed and what we
 changed, is in [evals/results](evals/results). You can also start one from the repo's Actions tab.
 
-`npm test` runs 180 more tests on the rules, the MCP server, ordering and the chat, with a real database and no AI. GitHub
+`npm test` runs 190 more tests on the rules, the MCP server, ordering and the chat, with a real database and no AI. GitHub
 runs them on every push.
 
 ## Get a test token
@@ -142,7 +144,8 @@ AI wrote most of this code. Parth Pawar chose what to build, tested the live sit
 | [Ponytail](https://github.com/DietrichGebert/ponytail) (MIT) | Coding rules: the smallest complete change, nothing unrequested. We read them; none of its code is here |
 | Neon and Vercel connectors | Creating the database, deploying, reading logs |
 
-The app itself uses Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite, gpt-oss-120b and gpt-oss-20b as backups.
+The app itself uses Gemini 3.5 Flash-Lite, with Gemini 3.1 Flash-Lite, gpt-oss-120b and gpt-oss-20b as backups. Whisper large v3
+on Groq turns speech into text.
 
 What people caught that AI had missed:
 

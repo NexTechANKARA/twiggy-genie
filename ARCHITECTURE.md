@@ -136,6 +136,15 @@ Gemini 3.5 Flash-Lite answers. If it fails or takes over 10 seconds to start, Ge
 gpt-oss-120b and gpt-oss-20b on Groq. All four are on free tiers, each with its own daily limit. To keep
 requests small, only the last two replies are sent with their tool results; older ones are sent as plain text.
 
+## Voice
+
+The browser records a clip of up to 20 seconds, and `/api/speech` turns it into text with Whisper on Groq. We didn't use the
+browser's own speech recognition because it doesn't work in Brave or Firefox. Replies to spoken messages are read aloud
+with the phone's own voice.
+
+**Voice alone can't place an order.** Whisper can hear a "yes" in noise. So while a ticket is waiting, spoken words go in the
+box for the user to check and send. Clips that are mostly noise are refused. Clips are not stored by Twiggy.
+
 ## Evals
 
 The evals chat with the live site and say yes, like a user. Code then checks the final cart and order against the raw

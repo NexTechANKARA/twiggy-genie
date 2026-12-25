@@ -1,0 +1,13 @@
+name: Check voice
+# Sends three spoken clips to the live site and prints what it heard. Needs no secrets.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq espeak-ng ffmpeg
+      - run: scripts/check-voice.sh https://twiggy-genie-neon-pi.vercel.app
