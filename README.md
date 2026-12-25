@@ -52,19 +52,18 @@ keep working.
 `npm run eval` chats with the live site and says yes, like a user. Code then grades the final cart and order against the raw
 dataset. No AI judges another AI.
 
-| | 23 December, first run | 24 December, latest full run |
+| | 23 December, first run | 25 December, final run |
 |---|---|---|
 | Official intents passed | 36 of 40 | **40 of 40** |
-| Our extra cases passed | not run in full | 22 of 24 |
+| Our own cases passed | not run in full | **30 of 30** |
 | Constraint violations | 0 | 0 |
-| Tool calls per task | 2.3 | 2.6 |
-| Reply time, median | 6.4 s | 5.9 s |
-| Reply time, 95th percentile | 22.7 s | 14.9 s |
-| Cost per task at list price | $0.0033 | $0.0033 to $0.01; $0 on the free plans |
+| Tool calls per task | 2.3 | 2.3 (official), 3.6 (ours) |
+| Reply time, median | 6.4 s | 2.1 s, 3.9 s |
+| Reply time, 95th percentile | 22.7 s | 11.6 s, 16.8 s |
+| Cost per task at list price | $0.0033 | $0.0027, $0.0045; $0 on the free plans |
 
-The latest full run was answered mostly by our backup models, because the first one had reached its free daily limit. The
-app has changed since then, and we have run only the affected cases again. Every run, including what failed and what we
-changed, is in [evals/results](evals/results). You can also start one from the repo's Actions tab.
+We fixed the app against these cases, so new kinds of requests can still go wrong. Every run, including what failed and what
+we changed, is in [evals/results](evals/results). You can also start one from the repo's Actions tab.
 
 `npm test` runs 190 more tests on the rules, the MCP server, ordering and the chat, with a real database and no AI. GitHub
 runs them on every push.
