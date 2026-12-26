@@ -199,16 +199,15 @@ export async function addToCart(user: User, input: AddToCart) {
     if (!dish) throw new RuleError("NOT_FOUND", `There is no dish ${dish_id}.`, "Use an id from search_restaurants or get_menu.");
     assertCanOrder(dish, user, await avoidedAllergens(tx, user));
 
-    if (current && current !== dish.restaurant_id) {
-      if (!input.replace_cart) {
-        throw new RuleError(
-          "CART_RESTAURANT_CONFLICT",
-          "The cart has dishes from another restaurant. One order can only use one restaurant.",
-          "Ask the user. If they agree to drop the current cart, call again with replace_cart: true.",
-        );
-      }
-      await tx.query("delete from cart_items where user_id = $1", [user.id]);
+    if (current && current !== dish.restaurant_id && !input.replace_cart) {
+      throw new RuleError(
+        "CART_RESTAURANT_CONFLICT",
+        "The cart has dishes from another restaurant. One order can only use one restaurant.",
+        "Ask the user. If they agree to drop the current cart, call again with replace_cart: true.",
+      );
     }
+    // Also for the same restaurant: "Vada Pav instead" must not leave the first dish next to it.
+    if (input.replace_cart) await tx.query("delete from cart_items where user_id = $1", [user.id]);
 
     const before = await tx.query("select quantity from cart_items where user_id = $1 and dish_id = $2", [user.id, dish_id]);
     const next = mode === "set" ? quantity : (before.rows[0]?.quantity ?? 0) + quantity;

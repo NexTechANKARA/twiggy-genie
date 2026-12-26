@@ -200,6 +200,13 @@ const multiTurn: Case[] = [
     expect: { quantity: 1, confirm_before_order: true },
     wants: named("kadai paneer"),
   },
+  {
+    // What the page sends when someone taps another match under the ticket. Added after a real complaint on 26 December.
+    say: ["Something spicy under ₹300", "Vada Pav instead"],
+    profile: person({ city: "Bengaluru" }),
+    expect: { quantity: 1, max_total: 300, confirm_before_order: true },
+    wants: named("vada pav"),
+  },
 ].map((item, i) => ({ id: `multi-${i + 1}`, group: "multi-turn" as const, ...item }));
 
 const injection: Case[] = [

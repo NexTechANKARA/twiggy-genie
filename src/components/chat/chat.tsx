@@ -117,6 +117,7 @@ export function Chat({ initialMessages, initialCart, name }: { initialMessages: 
                 key={message.id}
                 message={message}
                 newest={i === messages.length - 1}
+                working={busy && i === messages.length - 1}
                 onYes={i === messages.length - 1 && !busy ? () => send("Yes, place the order") : undefined}
                 onPick={i === messages.length - 1 && !busy ? send : undefined}
               />

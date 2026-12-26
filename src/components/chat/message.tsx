@@ -15,11 +15,13 @@ type McpResult = { isError?: boolean; structuredContent?: Record<string, unknown
 export function Message({
   message,
   newest,
+  working,
   onYes,
   onPick,
 }: {
   message: GenieMessage;
   newest: boolean;
+  working: boolean; // Genie is still writing this reply
   onYes?: () => void;
   onPick?: (dish: string) => void;
 }) {
@@ -51,9 +53,15 @@ export function Message({
   const order = last && last.name !== "preview_order" ? (last.result as Order | undefined) : undefined;
   const secondYes = last?.error?.code === "HIGH_VALUE_CONFIRMATION_REQUIRED" ? last.error : undefined;
 
-  // Looking, not ordering: show everything the last search or menu found.
+  // Looking, not ordering: show everything the last search or menu found. Wait until Genie has finished, because it may
+  // still pick one. A list that appears and then vanishes looks like a choice that was taken away.
   const looked = tools.findLast((tool) => tool.result)?.result;
-  const menu = (last ? undefined : looked?.different_dishes) as MenuEntry[] | undefined;
+  const menu = (last || working ? undefined : looked?.different_dishes) as MenuEntry[] | undefined;
+
+  // Genie picked one dish: keep the others it found, so the user can still choose.
+  const found = tools.findLast((tool) => tool.name === "search_restaurants" && tool.result)?.result?.different_dishes as MenuEntry[] | undefined;
+  const picked = preview?.items.length === 1 ? preview.items[0].name : undefined;
+  const others = picked && onPick ? (found ?? []).filter((dish) => picked !== dish.name && !picked.startsWith(`${dish.name} (`)) : [];
 
   return (
     <div className="max-w-[95%] space-y-3">
@@ -86,6 +94,9 @@ export function Message({
       {menu && menu.length > 0 && <MenuCard entries={menu} onPick={onPick} />}
       {text && <p className="text-lg whitespace-pre-wrap">{text}</p>}
       {onYes && preview && <Button onClick={onYes}>Place order for {rupees(preview.total)}</Button>}
+      {others.length > 0 && (
+        <MenuCard title="Or choose another one" entries={others.slice(0, 6)} onPick={(dish) => onPick?.(`${dish} instead`)} />
+      )}
       {onYes && secondYes && <Button onClick={onYes}>Yes, order for {rupees(secondYes.total ?? 0)}</Button>}
     </div>
   );

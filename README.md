@@ -39,7 +39,7 @@ keep working.
 | M3 | MCP server with 8 typed tools, a token per user, checked with MCP Inspector | Done |
 | M4 | Genie: orders from plain language, edits, one question when unclear, always waits for a yes | Done |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, injected text never reaches a model | Done |
-| M6 | Evals: all 40 sample intents and 30 of our own | Done |
+| M6 | Evals: all 40 sample intents and 31 of our own | Done |
 | G1 | Streaming replies with a readable list of tool calls | Done |
 | G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat, over server-sent events | Done |

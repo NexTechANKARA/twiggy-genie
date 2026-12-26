@@ -55,7 +55,7 @@ export const AddToCartInput = z.object({
   replace_cart: z
     .boolean()
     .optional()
-    .describe("Drops a cart from another restaurant. Only after the user agrees."),
+    .describe("Empties the cart first, so only this dish is left. Only when the user agrees, or says 'instead'."),
   exclude_allergens: allergens,
 });
 

@@ -7,11 +7,11 @@ import { rupees } from "./types";
 export type MenuEntry = { name: string; veg_type: VegType; from_price: number; choices: number };
 
 /** Every different dish that was found. Drawn from the tool's answer, so the list is always complete. */
-export function MenuCard({ entries, onPick }: { entries: MenuEntry[]; onPick?: (name: string) => void }) {
+export function MenuCard({ title, entries, onPick }: { title?: string; entries: MenuEntry[]; onPick?: (name: string) => void }) {
   return (
     <div className="max-w-xl rounded-md border border-line">
       <p className="border-b border-line px-4 py-2 font-semibold">
-        {entries.length} {entries.length === 1 ? "dish" : "different dishes"}
+        {title ?? `${entries.length} ${entries.length === 1 ? "dish" : "different dishes"}`}
       </p>
       <ul className="grid sm:grid-cols-2">
         {entries.map((entry) => (

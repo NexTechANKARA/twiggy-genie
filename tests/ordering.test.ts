@@ -85,6 +85,11 @@ describe("add_to_cart", () => {
     expect((await user.ok("view_cart")).items[0].dish_id).toBe("D0001");
     const swapped = await user.ok("add_to_cart", { dish_id: other.id, replace_cart: true });
     expect(swapped.items.map((item: { dish_id: string }) => item.dish_id)).toEqual([other.id]);
+    // From the same restaurant too: "Vada Pav instead" leaves only the Vada Pav.
+    await user.ok("add_to_cart", { dish_id: "D0001", replace_cart: true });
+    const second = pick((d, r) => r.id === "R001" && d.id !== "D0001" && !d.allergens.includes("peanut"));
+    const instead = await user.ok("add_to_cart", { dish_id: second.id, replace_cart: true });
+    expect(instead.items.map((item: { dish_id: string }) => item.dish_id)).toEqual([second.id]);
   });
 
   it("remembers an allergen said in chat, and checks dishes already in the cart", async () => {
