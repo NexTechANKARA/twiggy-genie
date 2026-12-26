@@ -2,7 +2,7 @@ import type { UIMessageChunk } from "ai";
 import { asksToOrder } from "./confirm";
 import type { replyLanguage } from "./language";
 
-type Step = { text: string; toolResults: { toolName: string; output: unknown }[] };
+type Step = { text: string; finishReason: string; toolResults: { toolName: string; output: unknown }[] };
 type Found = { city: string; total_choices: number; sold_in: string[]; alternatives: { name: string; restaurant: string; price: number }[] };
 type Result = { isError?: boolean; structuredContent?: Partial<Found> & { restaurant?: string }; content?: { text?: string }[] };
 
@@ -79,12 +79,16 @@ function notInThisCity({ city, sold_in, alternatives }: Found, asked: string, la
   ].join(" ");
 }
 
-/** Text to add when the model showed a ticket but forgot to ask for a yes. */
+/** Text to add when the model showed a ticket but forgot to ask for a yes, or said nothing at all. */
 export function missingQuestion(steps: Step[], language: ReturnType<typeof replyLanguage>): string | null {
-  const text = steps.at(-1)?.text ?? "";
+  const text = steps.map((step) => step.text).join(" ").trim();
+  if (!text && steps.at(-1)?.finishReason !== "stop") return null; // it failed, and the page shows that error
   const last = steps.flatMap((step) => step.toolResults).at(-1);
   const shown = last?.toolName === "preview_order" && !(last.output as Result).isError;
-  if (!shown || !text || text.includes("?") || asksToOrder(text)) return null;
+  if (!shown && !text) {
+    return say(language, "Sorry, I lost my words there. Could you say that again?", "Sorry, main kuch bol nahi paaya. Ek baar phir se bolo?", "माफ़ कीजिए, मैं जवाब नहीं दे पाया। एक बार फिर से कहिए?");
+  }
+  if (!shown || text.includes("?") || asksToOrder(text)) return null;
   return say(language, "Shall I place this order?", "Kya main ye order place kar doon?", "क्या मैं यह ऑर्डर कर दूँ?");
 }
 

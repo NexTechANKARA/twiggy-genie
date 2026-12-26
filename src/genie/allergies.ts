@@ -21,7 +21,7 @@ const HINDI: Record<string, string> = {
  * words must be checked by the person who said them, because a missed allergy is dangerous.
  */
 export function unclearAllergy(text: string): boolean {
-  const leavesOut = /\b(no|without|avoid|bina|nahi|nahin|mat|allerg\w*)\b|नहीं|नही|बिना|एलर्जी|एलर्जिक/i.test(text);
+  const leavesOut = /\b(no|without|avoid|bina|nahi|nahin|mat|allerg\w*)\b|नहीं|नही|बिना|एलर्जी|एलर्जिक|نہیں|بغیر|الرجی/i.test(text);
   return leavesOut && mentionedAllergies(text).length === 0;
 }
 

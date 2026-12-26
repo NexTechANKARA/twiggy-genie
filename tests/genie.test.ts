@@ -5,7 +5,7 @@ import { DELETE as newChat, GET as readChat, POST as chat } from "@/app/api/chat
 import { mentionedAllergies, unclearAllergy } from "@/genie/allergies";
 import { forModel, type GenieMessage } from "@/genie/history";
 import { asksToOrder, isClearYes } from "@/genie/confirm";
-import { isAddition, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
+import { isAddition, isQuestion, replyLanguage, swappedOut, wantsToSee } from "@/genie/language";
 import type * as ModelFile from "@/genie/model";
 import { db } from "@/lib/db";
 import { signIn } from "./helpers";
@@ -109,6 +109,13 @@ it.each([
 ])("%j with %j in the cart swaps out %j", (text, cart, out) => expect(swappedOut(text, cart)).toEqual(out));
 
 it.each([
+  ["چائنیز میں کیا کیا ہے؟", true], // "what is there in Chinese?", as voice wrote it on 26 December
+  ["चाइनीज में क्या है", true],
+  ["मुझे मसाला डोसा चाहिए", false],
+  ["masala dosa please", false],
+])("%j is a question: %s", (text, asks) => expect(isQuestion(text)).toBe(asks));
+
+it.each([
   ["with a dessert", true],
   ["aur ek raita", true],
   ["Dessert", false],
@@ -144,6 +151,7 @@ it.each([
   ["कुछ तीका चाहिए, मुंखवली नहीं.", true], // moongfali, as Whisper heard it on 25 December
   ["कुछ तीका चाहिए, peanuts नहीं.", false],
   ["something spicy, no pea nut butter stuff", true],
+  ["مونگ پھلی نہیں", true],
   ["no peanuts please", false],
   ["masala dosa", false],
 ])("%j leaves out something we can't make out: %s", (text, unclear) => expect(unclearAllergy(text)).toBe(unclear));
@@ -294,6 +302,11 @@ describe("the chat route", () => {
     });
     await (await chat(request(user.token, "dosa please"))).text();
     expect((await user.ok("view_cart")).items).toEqual([]);
+  });
+
+  it("never leaves a blank reply", async () => {
+    const user = await signIn(nonveg);
+    expect(JSON.stringify((await say(user.token, "hello", [""])).reply)).toContain("Could you say that again?");
   });
 
   it("asks for a yes itself when the model forgets to", async () => {

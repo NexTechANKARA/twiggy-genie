@@ -12,7 +12,8 @@ export const wantsToSee = (text: string) => /\b(menu|list|naam|names|options|bat
 
 /** A question about the food, not a request for it. "Kya hai" and "what desserts do you have" are questions. */
 export const isQuestion = (text: string) =>
-  wantsToSee(text) || /\?|^\s*(is|are|does|do|can)\b|\b(what|which|when|how|why|any|kya|kab|kaun|kaunsa|konsa|kitna|kitne)\b/i.test(text);
+  // Voice sometimes gives Hindi speech in Hindi or Urdu letters.
+  wantsToSee(text) || /[?؟]|क्या|कौन|कितन|मेन्यू|मेनू|बताओ|दिखाओ|کیا|کون|کتن|مینو/.test(text) || /^\s*(is|are|does|do|can)\b|\b(what|which|when|how|why|any|kya|kab|kaun|kaunsa|konsa|kitna|kitne)\b/i.test(text);
 
 /** "With a dessert" adds to the order. "Dessert" alone is a new request, and shouldn't bring the old cart back up. */
 export const isAddition = (text: string) => /\b(with|add|also|too|plus|along|extra|another|aur|bhi|saath)\b/i.test(text);
